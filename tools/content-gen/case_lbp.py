@@ -857,7 +857,7 @@ INTERVENTIONS = [
     iv("stop-aspirin", "medication",
        L("建议患者服中药期间停用阿司匹林", "Advise him to stop aspirin while he takes the herbs"),
        KW(["停阿司匹林", "停用阿司匹林", "暂停阿司匹林", "停掉血稀药"], ["stop aspirin", "hold the aspirin", "stop the blood thinner", "pause aspirin"]),
-       scope="medical", risk="high",
+       scope="medical", risk="high", critical=True,
        contraindicatedWhen={"always": True},
        harm=L("冠脉支架术后的长期抗血小板治疗不能由中医诊所停用：停药会增加支架血栓和心肌梗死风险。相互作用的处理是调整中药、观察与告知其心脏科医生，而不是停阿司匹林。",
               "Long-term antiplatelet therapy after a coronary stent is not for a TCM clinic to stop: stopping it raises the risk of stent thrombosis and heart attack. The interaction is managed by adjusting the herbs, monitoring and telling his cardiologist — not by stopping aspirin."),

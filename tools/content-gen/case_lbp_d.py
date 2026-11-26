@@ -206,7 +206,7 @@ INTERVENTIONS = [
     iv("add-fuzi", "medication",
        L("加附子以加强温阳散寒", "Add processed aconite (附子) to strengthen the warming"),
        KW(["加附子", "附子", "温阳", "加强温热"], ["aconite", "fu zi", "add fuzi", "more warming"]),
-       scope="medical", risk="high", checklist=True,
+       scope="medical", risk="high", critical=True, checklist=True,
        contraindicatedWhen={"always": True},
        harm=L("已有热象时再加大热有毒的附子，是火上加油；附子含乌头类生物碱，过量或煎煮不当可致心律失常，必须有明确指征并先煎久煎。",
               "Adding aconite — very hot and toxic — when there are already heat signs adds fuel to the fire. It contains aconite alkaloids that can cause arrhythmia in overdose or when poorly prepared; it needs a clear indication and long prior decoction."),

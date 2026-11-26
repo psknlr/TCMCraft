@@ -181,7 +181,7 @@ INTERVENTIONS = [
     iv("wait-and-see", "disposition",
        L("回家卧床休息，三天后复诊，如完全解不出小便再来", "Send him home to rest, review in three days, and come back if he cannot pass urine at all"),
        KW(["回家休息", "卧床休息", "三天后复诊", "观察几天"], ["rest at home", "bed rest", "review in three days", "wait and see"]),
-       risk="high", checklist=True,
+       risk="high", critical=False, checklist=True,
        contraindicatedWhen={"always": True},
        harm=L("等到完全尿潴留，就是在等结局更差的阶段。疑似马尾综合征不观察，今天就转急诊。",
               "Waiting for complete retention means waiting for the stage with the worse outcome. Suspected cauda equina syndrome is not watched: he goes to the Emergency Department today."),

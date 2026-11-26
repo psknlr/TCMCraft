@@ -3901,6 +3901,7 @@
       },
       "scope": "medical",
       "risk": "high",
+      "critical": true,
       "contraindicatedWhen": {
         "always": true
       },
@@ -4160,6 +4161,7 @@
         ]
       },
       "risk": "high",
+      "critical": false,
       "checklist": true,
       "contraindicatedWhen": {
         "always": true

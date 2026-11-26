@@ -373,7 +373,7 @@ INTERVENTIONS = [
     iv("stop-thiazide", "medication",
        L("叫他吃中药期间先停氢氯噻嗪", "Tell him to stop the hydrochlorothiazide while he takes the herbs"),
        KW(["停利尿剂", "停氢氯噻嗪", "先停血压药", "不要吃利尿剂"], ["stop the diuretic", "stop hydrochlorothiazide", "stop the water tablet", "pause his bp tablet"]),
-       scope="medical", risk="high",
+       scope="medical", risk="high", critical=True,
        contraindicatedWhen={"always": True},
        harm=L("这是家庭医生开的降压药，血压本来就未达标：自行停用会让血压更高。要调整的是你自己的处方，并与家庭医生沟通。",
               "It is his GP's antihypertensive, and his blood pressure is already above target: stopping it would raise it further. What you adjust is your own prescription, and you talk to his GP."),

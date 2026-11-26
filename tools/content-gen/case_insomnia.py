@@ -453,7 +453,7 @@ INTERVENTIONS = [
     iv("stop-iron", "medication",
        L("中药已能补血，建议她停用铁剂", "The herbs nourish the blood, so advise her to stop the iron"),
        KW(["停铁剂", "不用吃铁", "停掉铁片"], ["stop the iron", "no need for iron", "stop iron tablets"]),
-       risk="high",
+       risk="high", critical=True,
        contraindicatedWhen={"always": True},
        harm=L("缺铁性贫血需要补铁，且月经过多仍在持续：中药不能替代铁剂，停用会延误纠正贫血。中医诊所也不应自行停用家庭医生开的药。",
               "Iron-deficiency anaemia needs iron, and the heavy bleeding is ongoing: herbs do not replace iron, and stopping it delays correcting the anaemia. Nor should a TCM clinic stop a medicine her GP prescribed."),

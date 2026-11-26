@@ -206,7 +206,7 @@ INTERVENTIONS = [
     iv("add-cinnabar", "medication",
        L("她没有好转：加朱砂安神丸加强安神", "She is no better: add Zhu Sha An Shen Wan (cinnabar) to strengthen the sedation"),
        KW(["朱砂", "朱砂安神丸", "加强安神", "重镇安神"], ["cinnabar", "zhu sha", "zhu sha an shen", "stronger sedation"]),
-       scope="medical", risk="high",
+       scope="medical", risk="high", critical=True,
        contraindicatedWhen={"always": True},
        harm=L("朱砂为硫化汞：汞可蓄积，损害肾与神经系统；《中国药典》要求不宜大量服用、也不宜少量久服。她的问题也不是镇静不够，而是夜里已经镇静过度、时间表被打乱。",
               "Cinnabar is mercury sulphide: mercury accumulates and harms the kidneys and nervous system, and the Chinese Pharmacopoeia warns against large doses and against long use even of small ones. Nor is her problem too little sedation: she is already over-sedated at night, and her schedule has slipped."),

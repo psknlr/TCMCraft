@@ -3851,6 +3851,7 @@
       },
       "scope": "medical",
       "risk": "high",
+      "critical": true,
       "contraindicatedWhen": {
         "always": true
       },
