@@ -2,8 +2,12 @@
 
 Coordinates follow docs/FACILITIES.md of ClinicalCraft: 1 unit = 1 m, +Y up, an equipment origin is the centre of
 its footprint on the floor, its front faces +Z at `rot: 0`, and a room template's door is on its local south (+Z).
-TCM-specific semantics stay in tags (`tcm`, `acupuncture`, …): the capability vocabulary has no TCM entries yet
-(docs/ENGINE_EXTENSIONS.md §1), so the equipment provides only canonical capabilities (`medications`, `records`).
+The TCM equipment provides the engine's TCM capabilities (docs/ENGINE_EXTENSIONS.md §1): the acupuncture cart
+`acupuncture`, the couch `tuina-couch`, the tongue-imaging station `tongue-imaging`, the herb cabinet and the granule
+dispenser `tcm-dispensing`, the decoction machine `decoction`. The herb cabinet and the granule dispenser carry the
+dispensing operations of ClinicalCraft's docs/PRESCRIPTIONS.md §5 — select the version, pick, check the label, supply —
+and the tag of the form they make (`decoction-pieces`, `granules`), so the dispensary's staff work the one made for a
+prescription's form. The TDP lamp is a heat lamp, not moxibustion: it stays tagged only.
 """
 
 from __future__ import annotations
@@ -34,6 +38,29 @@ MATERIALS = [
 ]
 
 
+def dispensing_behavior() -> dict:
+    """The dispensing operations of a herb cabinet or a granule dispenser (ClinicalCraft docs/PRESCRIPTIONS.md §5)."""
+
+    def op(zh, en, frm, to, item):
+        return {"name": L(zh, en), "from": frm, "to": to, "clinical": {"tool": "dispense", "select": "item", "item": item}}
+
+    return {
+        "initial": "idle",
+        "states": {
+            "idle": {"name": L("待调剂", "Waiting")},
+            "prepared": {"name": L("已选定版本", "Version selected")},
+            "picked": {"name": L("已取药", "Picked")},
+            "checked": {"name": L("标签已核对", "Label checked")},
+        },
+        "operations": {
+            "select_version": op("选定现行版本", "Select the current version", ["idle"], "prepared", "prepare"),
+            "pick": op("逐味取药称量", "Pick and weigh each item", ["prepared", "picked", "checked"], "picked", "pick"),
+            "check_label": op("核对标签与药品", "Check the label and the items", ["picked"], "checked", "check-label"),
+            "dispense": op("发药", "Supply", ["picked", "checked"], "idle", "dispense"),
+        },
+    }
+
+
 def herb_cabinet():
     parts = [
         part("darkwood", [0, 0.05, 0], [2.0, 0.1, 0.55]),
@@ -51,16 +78,17 @@ def herb_cabinet():
         "id": "tcm-herb-cabinet",
         "name": L("百子柜（中药饮片斗柜）", "Herb drawer cabinet (百子柜)"),
         "category": "storage",
-        "description": L("传统中药斗柜：每个抽屉存放一味饮片或配方颗粒，抽屉面写药名，外观或名称相近的药材分开放置。",
-                         "A traditional herb drawer cabinet: each drawer holds one medicinal (cut crude herb or granules), labelled with its name; look-alike and sound-alike herbs are kept apart."),
+        "description": L("传统中药斗柜：每个抽屉存放一味中药饮片，抽屉面写药名，外观或名称相近的药材分开放置。",
+                         "A traditional herb drawer cabinet: each drawer holds one cut crude herb (decoction pieces), labelled with its name; look-alike and sound-alike herbs are kept apart."),
         "usage": L("按处方的现行版本逐味取药称量，核对药名、规格与剂量；不得自行替换。",
                    "Weigh out each medicinal against the current version of the prescription, checking name, form and dose; never substitute on your own."),
-        "capabilities": ["medications"],
+        "capabilities": ["tcm-dispensing", "medications"],
         "footprint": {"w": 2.0, "d": 0.55, "h": 2.2},
         "solid": True,
         "interaction": {"kind": "device", "prompt": L("E · 取药", "E · Take medicinals")},
         "screen": "none",
-        "tags": ["tcm", "dispensary", "herbs", "storage"],
+        "behavior": dispensing_behavior(),
+        "tags": ["tcm", "dispensary", "herbs", "storage", "decoction-pieces"],
         "parts": parts,
     }
 
@@ -86,11 +114,12 @@ def granule_dispenser():
                          "Weighs single-herb concentrated granules for each item on the prescription, mixes them and seals them into sachets, recording batch numbers and weights."),
         "usage": L("扫描现行版本处方后调剂；设备拒绝已作废或待处理的版本。核对药包数量与标签后发药。",
                    "Scan the current version of the prescription to start; the machine refuses a cancelled or pending version. Check the sachet count and label before supply."),
-        "capabilities": ["medications"],
+        "capabilities": ["tcm-dispensing", "medications"],
         "footprint": {"w": 1.4, "d": 0.8, "h": 2.0},
         "solid": True,
         "interaction": {"kind": "device", "prompt": L("E · 调剂颗粒", "E · Dispense granules")},
         "screen": "text",
+        "behavior": dispensing_behavior(),
         "tags": ["tcm", "dispensary", "granules"],
         "parts": parts,
     }
@@ -103,7 +132,7 @@ def decoction_machine():
         "category": "therapy",
         "description": L("密闭煎煮并自动包装汤剂的煎药机，用于饮片处方的代煎。", "Decocts crude-herb prescriptions in a sealed pot and packs the decoction into pouches."),
         "usage": L("按处方的先煎、后下要求设定程序；记录煎煮时间与包数。", "Set the programme for any herbs to be decocted first or added late; record the time and the number of pouches."),
-        "capabilities": [],
+        "capabilities": ["decoction"],
         "footprint": {"w": 0.6, "d": 0.6, "h": 1.3},
         "solid": True,
         "interaction": {"kind": "none", "prompt": L("E · 查看煎药机", "E · Check the decoction machine")},
@@ -130,7 +159,7 @@ def tongue_station():
                          "A tongue-imaging station with a chin rest, a standard ring light and a colour reference card; it records the capture time and a quality check."),
         "usage": L("请患者漱口、休息片刻，下颌放在托上自然伸舌；色卡入画、光源开启后拍摄，质量校验不通过即重拍。",
                    "Have the patient rinse and settle, rest the chin and put the tongue out naturally; capture with the colour card in frame and the ring light on, and repeat if the quality check fails."),
-        "capabilities": [],
+        "capabilities": ["tongue-imaging"],
         "footprint": {"w": 0.7, "d": 0.6, "h": 1.5},
         "solid": True,
         "interaction": {"kind": "none", "prompt": L("E · 舌象采集仪", "E · Tongue-imaging station")},
@@ -207,7 +236,7 @@ def acupuncture_cart():
                          "Acupuncture cart: single-use sterile needles in several sizes, alcohol swabs, sterile cotton balls, a kidney dish, hand rub and a sharps bin."),
         "usage": L("推到治疗床旁；手卫生后取针，进针前核对针数，出针后把每一支针投入锐器盒并与进针数核对。",
                    "Wheel it to the couch; take needles after hand hygiene, note the number inserted, and on withdrawal drop every needle into the sharps bin and check the count against what went in."),
-        "capabilities": [],
+        "capabilities": ["acupuncture"],
         "footprint": {"w": 0.7, "d": 0.5, "h": 1.1},
         "solid": True,
         "interaction": {"kind": "storage", "prompt": L("E · 取针具", "E · Take needles")},
@@ -235,7 +264,7 @@ def acupuncture_couch():
         "description": L("木架皮面治疗床，头端有面孔，便于俯卧针刺与推拿；铺一次性床单。",
                          "A wooden-framed, leather-topped treatment couch with a face hole at the head end for prone needling and tuina, covered with a disposable sheet."),
         "usage": L("有晕针史或紧张的患者取卧位；俯卧时腹下垫枕，面部放入面孔。", "Lie down patients who are anxious or have fainted with needles before; when prone, put a pillow under the abdomen and the face in the face hole."),
-        "capabilities": [],
+        "capabilities": ["tuina-couch"],
         "footprint": {"w": 0.75, "d": 1.95, "h": 0.75},
         "solid": True,
         "interaction": {"kind": "bed", "prompt": L("E · 治疗床", "E · Treatment couch")},
@@ -377,7 +406,7 @@ def consult_room() -> dict:
         "patientSlots": [
             {"id": "slot", "x": -2.3, "z": -1.6, "rot": 90, "posture": "sitting", "bed": "couch", "accepts": ["outpatient"]},
         ],
-        "capabilities": ["records", "evidence-board"],
+        "capabilities": ["records", "evidence-board", "tongue-imaging"],
         "tags": ["tcm", "outpatient", "consult"],
     }
 
@@ -426,7 +455,7 @@ def treatment_room() -> dict:
             {"id": "assistant", "role": "nurse", "name": L("Siti（诊所助理）", "Siti (clinic assistant)"), "x": 0.0, "z": 0.6, "rot": 180,
              "greeting": L("治疗床和治疗车都准备好了。需要帮忙让病人躺好吗？", "The couches and the cart are ready. Shall I help the patient settle on the couch?")},
         ],
-        "capabilities": ["records"],
+        "capabilities": ["records", "acupuncture", "tuina-couch"],
         "tags": ["tcm", "acupuncture", "tuina", "treatment"],
     }
 
@@ -469,7 +498,7 @@ def dispensary() -> dict:
         "zones": [
             {"id": "dispensing", "name": L("中药调剂区", "Dispensing area"), "rect": {"x": 0, "z": -1.75, "w": 10, "d": 4.5}, "roles": ["pharmacist", "nurse"]},
         ],
-        "capabilities": ["medications", "records"],
+        "capabilities": ["tcm-dispensing", "decoction", "medications", "records"],
         "tags": ["tcm", "dispensary", "pharmacy", "restricted"],
     }
 

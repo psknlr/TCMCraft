@@ -8,7 +8,9 @@ cannot be run, and it mirrors the engine's rules closely enough to catch most au
 * cases — schema shape (required fields, enums, bilingual text, id syntax), referential integrity of every
   condition, the reference `solution` replayed through the reducer's rules (phase locks, phase twins,
   record availability, checklist steps, decision requirements, automatic phase transitions, objectives,
-  `finish`), the rubric score of the reference path and of doing nothing, safety gates, the content lints of
+  `finish`), the prescription record (`engine/prescription.ts`: versions, the review's computed findings,
+  supplies, refusals and deviations) and the staff's standing tasks (`engine/staff-task.ts`), branches that
+  follow the record, the rubric score of the reference path and of doing nothing, safety gates, the content lints of
   docs/CASE_AUTHORING.md §9.8, and the matcher regression corpus (`extensions.testUtterances`) scored with a
   port of the offline history matcher (`packages/core/src/engine/text.ts`, `matcher.ts`, `cli/src/cases.ts`);
 * catalogs, room templates and facilities — ids, materials, parts inside footprints, compiled instance
@@ -16,7 +18,9 @@ cannot be run, and it mirrors the engine's rules closely enough to catch most au
 
 Usage: python3 tools/pack_check.py [--clinicalcraft PATH] [--paths]   (exit 1 on any error)
 `--clinicalcraft` (default `$CLINICALCRAFT_DIR` or ../ClinicalCraft) supplies the built-in catalogs.
-`--paths` also replays the alternative paths in tools/paths/<case id>.json (the README score table).
+`--paths` also replays the alternative paths in tools/paths/<case id>.json (the README score table): each edits the
+reference `solution` (`replace` a step, `insertBefore` a step, `truncateAfter` a number of steps or after a step) and
+states its expected outcome.
 """
 
 from __future__ import annotations
@@ -479,7 +483,7 @@ ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 CASE_KEYS = {"schema", "id", "version", "title", "summary", "specialty", "difficulty", "setting", "facility", "locales", "estimatedMinutes", "learningOutcomes",
              "tags", "provenance", "disclaimer", "patient", "phases", "initialPhase", "clock", "history", "exam", "examNotRecorded", "investigations", "studies",
              "orderMatching", "interventions", "physiology", "objectives", "decisions", "rubric", "npcs", "debrief", "procedure", "team", "safetyGates", "unknowns",
-             "assets", "solution", "extensions"}
+             "assets", "solution", "extensions", "prescriptions", "staffTasks"}
 ENUMS = {
     "setting": {"outpatient", "emergency", "inpatient", "icu", "ward", "operating-room", "community"},
     "topic": {"presenting-complaint", "hpi", "pain", "associated-symptoms", "pmh", "psh", "medications", "allergies", "social", "family", "ros", "ice", "obstetric", "developmental", "immunisation", "functional", "other"},
@@ -504,12 +508,20 @@ ENUMS = {
 }
 CANONICAL_CAPS = {
     "lab-hematology", "lab-chemistry", "lab-blood-gas", "lab-serology", "lab-microbiology", "lab-urinalysis", "lab-endocrine", "flow-cytometry", "point-of-care", "xray", "ct", "mri",
-    "ultrasound", "pet-ct", "fluoroscopy", "echocardiography", "histopathology", "cytology", "cytogenetics", "molecular", "ecg-12lead", "cardiac-monitor", "capnography", "stethoscope",
-    "otoscope", "reflex-hammer", "thermometer", "scale", "peak-flow", "oxygen", "suction", "airway", "ventilator", "niv", "nebulizer", "iv-access", "infusion-pump", "defibrillator",
-    "crash-cart", "medications", "blood-bank", "surgery", "anesthesia", "endoscopy", "endoscopic-camera", "light-source", "insufflator", "dialysis", "anatomy-atlas", "evidence-board",
-    "records", "crafting",
+    "ultrasound", "pet-ct", "fluoroscopy", "echocardiography", "histopathology", "cytology", "cytogenetics", "molecular", "ecg-12lead", "cardiac-monitor", "capnography", "eeg",
+    "fetal-monitor", "stethoscope", "otoscope", "reflex-hammer", "thermometer", "scale", "peak-flow", "oxygen", "suction", "airway", "ventilator", "niv", "nebulizer", "iv-access",
+    "infusion-pump", "defibrillator", "crash-cart", "medications", "blood-bank", "surgery", "anesthesia", "endoscopy", "endoscopic-camera", "light-source", "insufflator", "dialysis",
+    "acupuncture", "moxibustion", "cupping", "tuina-couch", "tongue-imaging", "tcm-dispensing", "decoction", "apheresis", "neonatal-care", "phototherapy", "hyperbaric-oxygen",
+    "anatomy-atlas", "evidence-board", "records", "crafting",
 }
 PERSONAL_KIT = {"stethoscope", "thermometer", "reflex-hammer", "otoscope"}
+# evidence and pictures (core schema/evidence.ts, schema/tongue.ts), prescriptions (schema/prescription.ts)
+EVIDENCE_SOURCES = {"direct-observation", "patient-captured", "clinician-captured", "clinician-description", "device-measurement", "agent-interpretation", "published-record"}
+TONGUE_BODY = {"pale", "pale-red", "red", "crimson", "purple", "bluish"}
+TONGUE_SHAPES = {"enlarged", "thin", "teeth-marked", "cracked", "prickles", "stasis-spots"}
+COATING_COLORS = {"white", "pale-yellow", "yellow", "brown", "grey", "black"}
+COATING_THICKNESS = {"none", "thin", "thick"}
+FORMULATION_FORMS = {"decoction-pieces", "granules", "decoction", "proprietary", "topical", "other"}
 
 
 def check_text(value, locales, where):
@@ -608,6 +620,64 @@ def check_shape(c: dict, w: str) -> None:
             for cap in item.get("requires", []):
                 if cap not in CANONICAL_CAPS:
                     warn(f"{w} {coll}.{i}.requires", f'non-canonical capability "{cap}"')
+    # evidence: a picture is drawn from data, a provenance says where it comes from (docs/CASE_AUTHORING.md §5.2)
+    evidence = [(f"exam.{i}", e) for i, e in enumerate(c.get("exam", []))] + [(f"investigations.{i}.results.{ph}", r) for i, inv in enumerate(c.get("investigations", [])) for ph, r in inv["results"].items()]
+    evidence += [(f"{at}.branches.{j}", b) for at, item in list(evidence) for j, b in enumerate(item.get("branches") or [])]
+    for at, item in evidence:
+        pic = item.get("picture")
+        if pic is not None:
+            if pic.get("kind") != "tongue" or "appearance" not in pic:
+                err(f"{w} {at}.picture", "a picture is {kind: tongue, appearance, capture?}")
+            else:
+                a = pic["appearance"]
+                if a.get("body") not in TONGUE_BODY or a.get("coating", {}).get("color") not in COATING_COLORS or a.get("coating", {}).get("thickness") not in COATING_THICKNESS:
+                    err(f"{w} {at}.picture.appearance", "unknown body colour, coating colour or thickness")
+                for x in a.get("shape", []):
+                    if x not in TONGUE_SHAPES:
+                        err(f"{w} {at}.picture.appearance.shape", f'unknown tongue shape "{x}"')
+        prov = item.get("provenance")
+        if prov is not None:
+            if prov.get("source") not in EVIDENCE_SOURCES:
+                err(f"{w} {at}.provenance.source", f'unknown source "{prov.get("source")}"')
+            for key in ("by", "capturedAt"):
+                if key in prov:
+                    check_text(prov[key], locs, f"{w} {at}.provenance.{key}")
+            q = prov.get("quality")
+            if q is not None:
+                if q.get("status") not in ("passed", "failed", "not-checked"):
+                    err(f"{w} {at}.provenance.quality.status", "passed, failed or not-checked")
+                for j, r in enumerate(q.get("reasons", [])):
+                    check_text(r, locs, f"{w} {at}.provenance.quality.reasons.{j}")
+    for i, rx in enumerate(c.get("prescriptions", [])):
+        at = f"{w} prescriptions.{i}"
+        check_text(rx.get("name"), locs, f"{at}.name")
+        if rx.get("dispensedBy", "staff") not in ("staff", "learner"):
+            err(f"{at}.dispensedBy", "staff or learner")
+        for cap in rx.get("requires", ["medications"]):
+            if cap not in CANONICAL_CAPS:
+                warn(f"{at}.requires", f'non-canonical capability "{cap}"')
+        for j, p in enumerate(rx.get("products", [])):
+            check_text(p.get("name"), locs, f"{at}.products.{j}.name")
+        for j, f in enumerate(rx.get("formulations", [])):
+            for key in ("name", "frequency"):
+                check_text(f.get(key), locs, f"{at}.formulations.{j}.{key}")
+            if f.get("form") not in FORMULATION_FORMS:
+                err(f"{at}.formulations.{j}.form", f'unknown form "{f.get("form")}"')
+            if "refusal" in f:
+                check_text(f["refusal"], locs, f"{at}.formulations.{j}.refusal")
+        for j, r in enumerate(rx.get("review", [])):
+            check_text(r.get("text"), locs, f"{at}.review.{j}.text")
+    for i, task in enumerate(c.get("staffTasks", [])):
+        at = f"{w} staffTasks.{i}"
+        if not ID_RE.match(task.get("id", "")):
+            err(at, f'bad id "{task.get("id")}"')
+        check_text(task.get("name"), locs, f"{at}.name")
+        if "say" in task:
+            check_text(task["say"], locs, f"{at}.say")
+        for j, step in enumerate(task.get("steps", [])):
+            cap = step.get("fetch") or step.get("operate")
+            if cap not in CANONICAL_CAPS:
+                err(f"{at}.steps.{j}", f'unknown capability "{cap}"')
 
 
 # =============================================================================================
@@ -650,6 +720,8 @@ def check_integrity(c: dict, w: str) -> None:
             if key in table:
                 if ref not in sets[table[key]]:
                     err(at, f'unknown {table[key]} "{ref}"')
+                if key == "intervened" and "phase" in leaf and leaf["phase"] not in sets["phases"]:
+                    err(at, f'unknown phase "{leaf["phase"]}"')
             elif key in ("ordered", "read", "resultReady"):
                 if ref not in sets["investigations"]:
                     err(at, f'unknown investigation "{ref}"')
@@ -667,7 +739,23 @@ def check_integrity(c: dict, w: str) -> None:
             elif key == "datum":
                 if not any(h.get("safety", {}).get("datum") == ref for h in c["history"]):
                     warn(at, f'no history item establishes datum "{ref}"')
-            elif key not in ("always", "vital", "elapsed", "hints", "held", "procedure", "count", "study"):
+            elif key == "prescription":
+                rxs = {r["id"]: r for r in c.get("prescriptions", [])}
+                if not rxs:
+                    warn(at, "a prescription condition in a case without prescriptions can never hold")
+                elif "id" in ref and ref["id"] not in rxs:
+                    err(at, f'unknown prescription "{ref["id"]}"')
+                else:
+                    forms = {f["id"] for r in ([rxs[ref["id"]]] if "id" in ref else rxs.values()) for f in r["formulations"]}
+                    for k in ("current", "signed", "dispensed"):
+                        if isinstance(ref.get(k), str) and ref[k] not in forms:
+                            err(at, f'unknown formulation "{ref[k]}"')
+                    if isinstance(ref.get("refused"), dict) and ref["refused"].get("formulation") not in (None, *forms):
+                        err(at, f'unknown formulation "{ref["refused"]["formulation"]}"')
+            elif key == "staffTask":
+                if ref not in {t["id"] for t in c.get("staffTasks", [])}:
+                    err(at, f'unknown staff task "{ref}"')
+            elif key not in ("always", "vital", "elapsed", "elapsedSince", "hints", "held", "procedure", "count", "study"):
                 err(at, f"unknown condition leaf {key}")
 
     for i, p in enumerate(c["phases"]):
@@ -720,6 +808,63 @@ def check_integrity(c: dict, w: str) -> None:
         for x in iv.get("mitigates", []):
             if not any(h.get("safety", {}).get("datum") == x for h in c["history"]):
                 warn(f"{w} interventions.{iv['id']}.mitigates", f'no history item establishes datum "{x}"')
+    # branches (facts that follow the record): unique ids, conditions on the case's own ids
+    for coll in ("history", "exam"):
+        for i, item in enumerate(c.get(coll, [])):
+            ids_ = [b["id"] for b in item.get("branches") or []]
+            if len(ids_) != len(set(ids_)):
+                err(f"{w} {coll}.{i}.branches", "duplicate branch ids")
+            for j, b in enumerate(item.get("branches") or []):
+                check_cond(b["when"], f"{w} {coll}.{i}.branches.{j}.when")
+    for i, inv in enumerate(c.get("investigations", [])):
+        for ph, r in inv["results"].items():
+            for j, b in enumerate(r.get("branches") or []):
+                check_cond(b["when"], f"{w} investigations.{i}.results.{ph}.branches.{j}.when")
+    # prescriptions (docs/PRESCRIPTIONS.md): products, formulations, rules and deviations name the prescription's own ids
+    rx_ids = [r["id"] for r in c.get("prescriptions", [])]
+    if len(rx_ids) != len(set(rx_ids)):
+        err(f"{w} prescriptions", "duplicate prescription ids")
+    for i, rx in enumerate(c.get("prescriptions", [])):
+        at = f"{w} prescriptions.{i}"
+        if rx["id"] in sets["interventions"]:
+            warn(f"{at}.id", f'"{rx["id"]}" is also an intervention id')
+        products = {p["id"] for p in rx["products"]}
+        forms = {f["id"] for f in rx["formulations"]}
+        for j, p in enumerate(rx["products"]):
+            for x in p.get("confusedWith", []):
+                if x not in products:
+                    err(f"{at}.products.{j}.confusedWith", f'unknown product "{x}"')
+        for j, f in enumerate(rx["formulations"]):
+            check_cond(f.get("signableWhen"), f"{at}.formulations.{j}.signableWhen")
+            if f.get("signableWhen") and "refusal" not in f:
+                warn(f"{at}.formulations.{j}.refusal", f'formulation "{f["id"]}" may be refused but has no refusal text')
+            for k, line in enumerate(f["lines"]):
+                if line["product"] not in products:
+                    err(f"{at}.formulations.{j}.lines.{k}.product", f'unknown product "{line["product"]}"')
+        for j, rule in enumerate(rx.get("review", [])):
+            for x in rule.get("products", []):
+                if x not in products:
+                    err(f"{at}.review.{j}.products", f'unknown product "{x}"')
+            for x in rule.get("formulations", []):
+                if x not in forms:
+                    err(f"{at}.review.{j}.formulations", f'unknown formulation "{x}"')
+            check_cond(rule.get("when"), f"{at}.review.{j}.when")
+        for j, d in enumerate(rx.get("deviations", [])):
+            if d["formulation"] not in forms:
+                err(f"{at}.deviations.{j}.formulation", f'unknown formulation "{d["formulation"]}"')
+            for x in d.get("substitutions", []):
+                for k in ("product", "with"):
+                    if x[k] not in products:
+                        err(f"{at}.deviations.{j}.substitutions", f'unknown product "{x[k]}"')
+            check_cond(d.get("when"), f"{at}.deviations.{j}.when")
+    # standing tasks of the staff (docs/TEAM.md §5.1)
+    task_ids = [t["id"] for t in c.get("staffTasks", [])]
+    if len(task_ids) != len(set(task_ids)):
+        err(f"{w} staffTasks", "duplicate staff task ids")
+    for i, task in enumerate(c.get("staffTasks", [])):
+        check_cond(task.get("when"), f"{w} staffTasks.{i}.when")
+        if not task.get("steps") and "say" not in task:
+            warn(f"{w} staffTasks.{i}", f'staff task "{task["id"]}" changes nothing')
 
 
 # =============================================================================================
@@ -845,6 +990,286 @@ def check_lints(c: dict, w: str) -> None:
 # A small reducer (engine/reducer.ts, timeline.ts, conditions.ts, records.ts, datum.ts)
 # =============================================================================================
 
+class Prescriptions:
+    """The prescription record (engine/prescription.ts, docs/PRESCRIPTIONS.md): versions signed, the dispensary's
+    reviews computed from the data and the case's rules, supplies of the current confirmed version, refusals."""
+
+    def __init__(self, c: dict, s: "Session"):
+        self.c = c
+        self.s = s
+        self.versions: list[dict] = []
+        self.preparations: list[dict] = []
+        self.dispensings: list[dict] = []
+        self.refusals: list[dict] = []
+        self.stock = {(d["id"], p["id"]): p["stock"]["quantity"] for d in c.get("prescriptions", []) for p in d["products"] if p.get("stock")}
+
+    def defn(self, pid):
+        return next((d for d in self.c.get("prescriptions", []) if d["id"] == pid), None)
+
+    @staticmethod
+    def formulation(d, fid):
+        return next((f for f in d["formulations"] if f["id"] == fid), None)
+
+    @staticmethod
+    def product(d, pid):
+        return next((p for p in d["products"] if p["id"] == pid), None)
+
+    def on_hand(self, d, p):
+        if not p.get("stock"):
+            return None
+        if p["stock"].get("expired"):
+            return 0
+        return self.stock.get((d["id"], p["id"]), p["stock"]["quantity"])
+
+    def of(self, pid):
+        return [v for v in self.versions if v["prescription"] == pid]
+
+    def current(self, pid):
+        return next((v for v in reversed(self.of(pid)) if v.get("supersededBy") is None), None)
+
+    def status_of(self, v):
+        if v.get("supersededBy") is not None:
+            return "superseded"
+        if any(x["prescription"] == v["prescription"] and x["version"] == v["n"] for x in self.dispensings):
+            return "dispensed"
+        if any(x["prescription"] == v["prescription"] and x["version"] == v["n"] for x in self.preparations):
+            return "preparing"
+        if not v["reviews"]:
+            return "submitted"
+        return "queried" if v["reviews"][-1] else "confirmed"
+
+    def findings(self, d, f):
+        out, seen, doubled = [], set(), set()
+        for line in f["lines"]:
+            p = self.product(d, line["product"])
+            if p is None:
+                continue
+            if p["id"] in seen:
+                if p["id"] not in doubled:
+                    out.append(("duplicate", p["id"]))
+                doubled.add(p["id"])
+                continue
+            seen.add(p["id"])
+            if line["unit"] != p["unit"]:
+                out.append(("unit", p["id"]))
+                continue
+            usual = p.get("usualDose")
+            if usual and not (usual[0] <= line["dose"] <= usual[1]):
+                out.append(("dose", p["id"]))
+            have = self.on_hand(d, p)
+            if have is not None and have < round(line["dose"] * f["days"], 3):
+                out.append(("stock", p["id"]))
+        for rule in d.get("review", []):
+            if rule.get("formulations") and f["id"] not in rule["formulations"]:
+                continue
+            if rule.get("products") and not any(l["product"] in rule["products"] and (rule.get("minDose") is None or l["dose"] >= rule["minDose"]) for l in f["lines"]):
+                continue
+            if rule.get("when") and not self.s.ev(rule["when"]):
+                continue
+            out.append((rule["kind"], rule["id"]))
+        return out
+
+    def refuse(self, d, op, code, version=None, formulation=None):
+        if formulation is None and version is not None:
+            formulation = next((v["formulation"] for v in self.of(d["id"]) if v["n"] == version), None)
+        self.refusals.append({"prescription": d["id"], "op": op["op"] if op["op"] != "check-label" else "pick", "code": code, "version": version,
+                              "formulation": formulation})
+        return None
+
+    def deviation(self, d, f):
+        if d.get("dispensedBy", "staff") != "staff":
+            return None
+        return next((x for x in d.get("deviations", []) if x["formulation"] == f["id"] and (not x.get("when") or self.s.ev(x["when"]))), None)
+
+    def apply(self, op):
+        """One prescription op; a rejection message, else None (refusals are recorded, not rejections)."""
+        d = self.defn(op["prescription"])
+        if d is None:
+            return "unknown-id"
+        versions = self.of(d["id"])
+        cur = self.current(d["id"])
+        prep = next((x for x in self.preparations if x["prescription"] == d["id"]), None)
+
+        def block(v):
+            if v.get("supersededBy") is not None:
+                return "not-current"
+            if any(x["prescription"] == d["id"] and x["version"] == v["n"] for x in self.dispensings):
+                return "already-dispensed"
+            if not v["reviews"]:
+                return "not-reviewed"
+            return "queried" if v["reviews"][-1] else None
+
+        o = op["op"]
+        if o == "submit":
+            f = self.formulation(d, op["formulation"])
+            if f is None:
+                return "unknown-id"
+            if any(v["key"] == op["key"] for v in self.versions):
+                return None
+            if f.get("signableWhen") and not self.s.ev(f["signableWhen"]):
+                return self.refuse(d, op, "not-signable", formulation=f["id"])
+            if cur:
+                cur["supersededBy"] = len(versions) + 1
+                self.preparations = [x for x in self.preparations if not (x["prescription"] == d["id"] and x["version"] == cur["n"])]
+            self.versions.append({"prescription": d["id"], "n": len(versions) + 1, "formulation": f["id"], "key": op["key"], "reviews": [], "ack": None, "seq": self.s.seq + 1})
+            return None
+        if o == "review":
+            v = next((x for x in versions if x["n"] == op["version"]), None)
+            if v is None:
+                return "unknown-id"
+            if v.get("supersededBy") is not None or any(x["prescription"] == d["id"] and x["version"] == v["n"] for x in self.dispensings):
+                return "invalid"
+            found = self.findings(d, self.formulation(d, v["formulation"]))
+            if not v["reviews"] or v["reviews"][-1] != found:
+                v["reviews"].append(found)
+                v["reviewSeq"] = self.s.seq + 1
+            return None
+        if o == "acknowledge":
+            v = next((x for x in versions if x["n"] == op["version"]), None)
+            if v is None:
+                return "unknown-id"
+            if not v["reviews"]:
+                return "requirements-unmet: nothing to read yet"
+            if v["ack"] is None or v["ack"] < v.get("reviewSeq", 0):
+                v["ack"] = self.s.seq + 1
+            for x in self.dispensings:
+                if x["prescription"] == d["id"]:
+                    x["read"] = True
+            return None
+        if o == "prepare":
+            v = next((x for x in versions if x["n"] == op["version"]), None) if op.get("version") is not None else cur
+            if v is None:
+                return "unknown-id" if op.get("version") is not None else "requirements-unmet: nothing signed"
+            why = block(v)
+            if why:
+                return self.refuse(d, op, why, v["n"])
+            if prep and prep["version"] == v["n"]:
+                return None
+            self.preparations = [x for x in self.preparations if x["prescription"] != d["id"]]
+            self.preparations.append({"prescription": d["id"], "version": v["n"], "picks": {}, "checked": False})
+            return None
+        if o in ("pick", "check-label"):
+            if prep is None:
+                return self.refuse(d, op, "not-prepared")
+            f = self.formulation(d, next(x for x in versions if x["n"] == prep["version"])["formulation"])
+            if o == "check-label":
+                prep["checked"] = True
+                return None
+            if op.get("line") is None:
+                for line in f["lines"]:
+                    prep["picks"].setdefault(line["product"], line["product"])
+                prep["checked"] = False
+                return None
+            if not any(l["product"] == op["line"] for l in f["lines"]):
+                return self.refuse(d, op, "unknown-line", prep["version"])
+            picked = op.get("product") or op["line"]
+            if self.product(d, picked) is None:
+                return self.refuse(d, op, "unknown-product", prep["version"])
+            if prep["picks"].get(op["line"]) != picked:
+                prep["picks"][op["line"]] = picked
+                prep["checked"] = False
+            return None
+        if o == "dispense":
+            if any(x["key"] == op["key"] for x in self.dispensings):
+                return None
+            v = (next((x for x in versions if x["n"] == op["version"]), None) if op.get("version") is not None
+                 else next((x for x in versions if x["n"] == prep["version"]), None) if prep else cur)
+            if v is None:
+                return "unknown-id" if op.get("version") is not None else "requirements-unmet: nothing signed"
+            why = block(v)
+            if why:
+                return self.refuse(d, op, why, v["n"])
+            f = self.formulation(d, v["formulation"])
+            mine = prep if prep and prep["version"] == v["n"] else None
+            dev = self.deviation(d, f)
+            sub = {x["product"]: x["with"] for x in (dev or {}).get("substitutions", [])}
+            picks = {k: sub.get(k, p) for k, p in mine["picks"].items()} if mine else {l["product"]: sub.get(l["product"], l["product"]) for l in f["lines"]}
+            checked = False if dev else (mine["checked"] if mine else True)
+            lines = [(l, picks[l["product"]]) for l in f["lines"] if l["product"] in picks and self.product(d, picks[l["product"]])]
+            for l, picked in lines:
+                p = self.product(d, picked)
+                if p.get("stock") and not p["stock"].get("expired") and self.stock.get((d["id"], picked), p["stock"]["quantity"]) < round(l["dose"] * f["days"], 3):
+                    return self.refuse(d, op, "out-of-stock", v["n"])
+            disc = []
+            for l in f["lines"]:
+                got = picks.get(l["product"])
+                if not got:
+                    disc.append("omitted")
+                    continue
+                if got != l["product"]:
+                    disc.append("identity")
+                if (self.product(d, got) or {}).get("stock", {}).get("expired"):
+                    disc.append("expired")
+            label = (dev or {}).get("label")
+            if label and (label.get("frequency") is not None or label.get("dosesPerDay", f["dosesPerDay"]) != f["dosesPerDay"] or label.get("days", f["days"]) != f["days"]):
+                disc.append("label")
+            if not checked and not label:
+                disc.append("label-unchecked")
+            for l, picked in lines:
+                key = (d["id"], picked)
+                if key in self.stock:
+                    self.stock[key] = max(0, round(self.stock[key] - l["dose"] * f["days"], 3))
+            self.dispensings.append({"prescription": d["id"], "version": v["n"], "key": op["key"], "checked": checked, "discrepancies": disc, "read": False})
+            self.preparations = [x for x in self.preparations if x["prescription"] != d["id"]]
+            return None
+        return f"unsupported prescription op {o}"
+
+    def evaluate(self, p: dict) -> bool:
+        ids = [p["id"]] if "id" in p else [d["id"] for d in self.c.get("prescriptions", [])]
+        for pid in ids:
+            vs = self.of(pid)
+            ds = [x for x in self.dispensings if x["prescription"] == pid]
+            refs = [x for x in self.refusals if x["prescription"] == pid]
+            cur = self.current(pid)
+            fields = [k for k in p if k != "id"]
+            if not fields:
+                if vs:
+                    return True
+                continue
+            if "status" in p:
+                now = self.status_of(cur) if cur else "none"
+                want = p["status"] if isinstance(p["status"], list) else [p["status"]]
+                if now not in want:
+                    continue
+            if "current" in p and (cur or {}).get("formulation") != p["current"]:
+                continue
+            if "signed" in p and not any(v["formulation"] == p["signed"] for v in vs):
+                continue
+            if "dispensed" in p:
+                form = {v["n"]: v["formulation"] for v in vs}
+                if not (ds if p["dispensed"] is True else [x for x in ds if form.get(x["version"]) == p["dispensed"]]):
+                    continue
+            if "versions" in p and not (p["versions"].get("gte", 0) <= len(vs) <= p["versions"].get("lte", 10**9)):
+                continue
+            queried = any(r for v in vs for r in v["reviews"])
+            if "queried" in p and queried != p["queried"]:
+                continue
+            acknowledged = any(v["ack"] is not None and any(v["reviews"]) and v["ack"] > v.get("reviewSeq", 0) - 1 for v in vs if any(r for r in v["reviews"]))
+            if "acknowledged" in p and acknowledged != p["acknowledged"]:
+                continue
+            if "refused" in p:
+                want = p["refused"]
+                if isinstance(want, bool):
+                    held = bool(refs) == want
+                elif isinstance(want, str):
+                    held = any(x["op"] == want for x in refs)
+                else:
+                    held = any((want.get("op") is None or x["op"] == want["op"]) and (want.get("formulation") is None or x["formulation"] == want["formulation"]) for x in refs)
+                if not held:
+                    continue
+            if "discrepancy" in p:
+                kinds = [k for x in ds for k in x["discrepancies"]]
+                held = (bool(kinds) == p["discrepancy"]) if isinstance(p["discrepancy"], bool) else p["discrepancy"] in kinds
+                if not held:
+                    continue
+            if "labelChecked" in p and (not ds or ds[-1]["checked"] != p["labelChecked"]):
+                continue
+            if "supplyRead" in p and (not ds or ds[-1]["read"] != p["supplyRead"]):
+                continue
+            return True
+        return False
+
+
 class Session:
     def __init__(self, c: dict):
         self.c = c
@@ -862,6 +1287,8 @@ class Session:
         self.flags: list[str] = []
         self.objectives_done: list[str] = []
         self.seq = 0
+        self.rx = Prescriptions(c, self)
+        self.staff_tasks: dict[str, dict] = {}
 
     # --- conditions ---
     def ev(self, cond) -> bool:
@@ -892,8 +1319,14 @@ class Session:
             return first is True
         if "intervened" in cond:
             valid = cond.get("valid")
-            n = sum(1 for r in self.interventions if r["id"] == cond["intervened"] and (valid is None or (r["app"] != "contraindicated") == valid))
+            phase = cond.get("phase")
+            n = sum(1 for r in self.interventions if r["id"] == cond["intervened"] and (valid is None or (r["app"] != "contraindicated") == valid)
+                    and (phase is None or r.get("phase") == phase) and (not cond.get("whenIndicated") or r["app"] == "indicated"))
             return n >= cond.get("minCount", 1)
+        if "prescription" in cond:
+            return self.rx.evaluate(cond["prescription"])
+        if "staffTask" in cond:
+            return self.staff_tasks.get(cond["staffTask"], {}).get("status") == cond.get("status", "done")
         if "inOrder" in cond:
             firsts = []
             for id_ in cond["inOrder"]:
@@ -1032,11 +1465,19 @@ class Session:
             else:
                 app = "neutral"
             invalid = bool(iv.get("checklist")) and app == "contraindicated"
-            self.interventions.append({"id": iv["id"], "app": app, "seq": self.seq + 1, "invalid": invalid})
+            self.interventions.append({"id": iv["id"], "app": app, "seq": self.seq + 1, "invalid": invalid, "phase": self.phase})
             if not invalid:
                 for f in iv.get("setFlags", []):
                     if f not in self.flags:
                         self.flags.append(f)
+        elif t == "prescription":
+            msg = self.rx.apply(a["prescription"])
+            if msg:
+                return msg
+        elif t == "staff-task":
+            msg = self.staff_task(a["task"])
+            if msg:
+                return msg
         elif t == "finish":
             open_ = [o["id"] for o in c["objectives"] if o["id"] not in self.objectives_done]
             if open_:
@@ -1047,6 +1488,26 @@ class Session:
         self.seq += 1
         if self.started:
             self.settle(before)
+        return None
+
+    def staff_task(self, op: dict):
+        """A step of a standing task (engine/staff-task.ts): taken up once due, blocked with a reason, done."""
+        task = next((t for t in self.c.get("staffTasks", []) if t["id"] == op["task"]), None)
+        if task is None:
+            return "unknown-id"
+        rec = self.staff_tasks.get(task["id"])
+        if rec is None:
+            if task.get("when") and not self.ev(task["when"]):
+                return f'requirements-unmet: "{task["id"]}" is not due yet'
+            if op["op"] == "blocked":
+                return f'requirements-unmet: "{task["id"]}" has not been taken up'
+            rec = self.staff_tasks[task["id"]] = {"status": "started"}
+            if op["op"] == "start":
+                return None
+        if rec["status"] == "done":
+            return None if op["op"] == "done" else f'invalid: "{task["id"]}" is done'
+        rec["status"] = {"start": "started", "blocked": "blocked", "done": "done"}[op["op"]]
+        rec["reason"] = op.get("reason")
         return None
 
     def snapshot_truth(self):
@@ -1104,7 +1565,8 @@ def replay(c: dict, actions: list[dict], where: str, *, quiet_rejections=False):
         if msg:
             rejections.append((i, a, msg))
             if not quiet_rejections:
-                err(f"{where} solution.{i}", f'{a["type"]} {a.get("itemId") or a.get("findingId") or a.get("investigationId") or a.get("decisionId") or a.get("interventionId") or a.get("phase") or ""} rejected ({msg})')
+                what = a.get("itemId") or a.get("findingId") or a.get("investigationId") or a.get("decisionId") or a.get("interventionId") or a.get("phase") or (a.get("prescription") or {}).get("op") or (a.get("task") or {}).get("task") or ""
+                err(f"{where} solution.{i}", f'{a["type"]} {what} rejected ({msg})')
     return s, rejections
 
 
@@ -1148,8 +1610,11 @@ def replay_paths(c: dict, w: str) -> None:
         for edit in path.get("insertBefore", []):
             idx = actions.index(edit["step"])
             actions[idx:idx] = edit["actions"]
-        if path.get("truncateAfter") is not None:
-            actions = actions[: path["truncateAfter"]]
+        cut = path.get("truncateAfter")
+        if isinstance(cut, dict):  # a step: everything up to and including it
+            actions = actions[: actions.index(cut) + 1]
+        elif cut is not None:  # a number of steps
+            actions = actions[:cut]
         s, rej = replay(c, actions, f'{w} path "{path["id"]}"', quiet_rejections=True)
         earned, possible, pct, missed, gates = s.score()
         gate_ids = ", ".join(g[0] for g in gates) or "none"

@@ -145,7 +145,7 @@ These are checked by `python3 tools/pack_check.py --paths`. The paths are in `to
 
 ## Reference path (`solution`)
 
-The first 51 steps are `tcm-sg-insomnia-01`'s first visit. The review then runs:
+The first 52 steps are `tcm-sg-insomnia-01`'s first visit. The review then runs:
 
 1. Nine history items.
 2. Four examinations.
@@ -153,7 +153,7 @@ The first 51 steps are `tcm-sg-insomnia-01`'s first visit. The review then runs:
 4. `d-sleep-evidence` (`diary`), then `d-review` (`coordinate`).
 5. `watch-explain`, `restriction-reset`, `hold-evening-sachet`, `night-safety`, `prescriber-letter`, then `finish`.
 
-There are 80 steps in all.
+There are 81 steps in all.
 
 ## Clinical numbers check
 
@@ -233,6 +233,7 @@ Everything listed for `tcm-sg-insomnia-01`, and:
 
 ## Changelog
 
+- **0.3.0 (2026-11-26).** The shared first visit of tcm-sg-insomnia-01 0.3.0 (the prescription record, the dispensary's own review and supply, evidence with a source). The smartwatch report carries its source: a consumer device measurement, not checked, with why its sleep staging is not reliable (`provenance`); the review's tongue finding a drawn picture. Path scores unchanged.
 - **0.2.0 (2026-11-12).** The shared first visit's audit revision (tcm-sg-insomnia-01 0.2.0): acupuncture needs the assessment and consent first. `reviewedAt` removed; dates in `extensions.tcmcraft.dates`. No change to the reference score.
 - **0.1.0 (2026-11-07).** First version: phase 2, case 6 (docs/PHASE2.md).
 

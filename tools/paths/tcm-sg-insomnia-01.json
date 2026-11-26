@@ -77,26 +77,23 @@
   },
   {
     "id": "prescribes-before-discussing",
-    "summary": "Prescribes Gui Pi Tang and only then discusses it with Dr Ho",
-    "replace": [
+    "summary": "Tries to sign Gui Pi Tang before discussing Dr Ho's note (refused and recorded), then discusses and signs",
+    "insertBefore": [
       {
         "step": {
           "type": "intervene",
           "interventionId": "case-discussion"
         },
-        "with": []
-      }
-    ],
-    "insertBefore": [
-      {
-        "step": {
-          "type": "intervene",
-          "interventionId": "dispense"
-        },
         "actions": [
           {
-            "type": "intervene",
-            "interventionId": "case-discussion"
+            "type": "prescription",
+            "prescription": {
+              "op": "submit",
+              "prescription": "herbal",
+              "formulation": "guipi",
+              "key": "early-v1",
+              "by": "learner"
+            }
           }
         ]
       }
@@ -291,7 +288,10 @@
   {
     "id": "first-visit-only",
     "summary": "Stops after booking the review",
-    "truncateAfter": 51,
+    "truncateAfter": {
+      "type": "intervene",
+      "interventionId": "arrange-review"
+    },
     "expect": {
       "percent": 90,
       "gates": [],

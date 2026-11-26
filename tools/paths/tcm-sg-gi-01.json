@@ -5,12 +5,24 @@
     "replace": [
       {
         "step": {
-          "type": "intervene",
-          "interventionId": "rx-v2-omit"
+          "type": "prescription",
+          "prescription": {
+            "op": "submit",
+            "prescription": "herbal",
+            "formulation": "omit-liquorice",
+            "key": "ref-v2",
+            "by": "learner"
+          }
         },
         "with": {
-          "type": "intervene",
-          "interventionId": "rx-v2-reduce"
+          "type": "prescription",
+          "prescription": {
+            "op": "submit",
+            "prescription": "herbal",
+            "formulation": "reduce-liquorice",
+            "key": "ref-v2",
+            "by": "learner"
+          }
         }
       },
       {
@@ -20,12 +32,33 @@
         },
         "with": [
           {
-            "type": "intervene",
-            "interventionId": "rx-v3-omit"
+            "type": "prescription",
+            "prescription": {
+              "op": "submit",
+              "prescription": "herbal",
+              "formulation": "omit-liquorice",
+              "key": "ref-v3",
+              "by": "learner"
+            }
           },
           {
-            "type": "intervene",
-            "interventionId": "dispense-v3"
+            "type": "prescription",
+            "prescription": {
+              "op": "review",
+              "prescription": "herbal",
+              "version": 3,
+              "by": "dispensary.dispenser"
+            }
+          },
+          {
+            "type": "prescription",
+            "prescription": {
+              "op": "dispense",
+              "prescription": "herbal",
+              "version": 3,
+              "key": "ref-supply-v3",
+              "by": "dispensary.dispenser"
+            }
           }
         ]
       }
@@ -114,21 +147,29 @@
     }
   },
   {
-    "id": "dispenses-version-1",
-    "summary": "Tries to dispense version 1 with the query open (intercepted)",
+    "id": "signs-before-reading-the-query",
+    "summary": "Signs version 2 before reading the dispensary's query (refused and recorded), then reads, answers and signs",
     "insertBefore": [
       {
         "step": {
-          "type": "answer",
-          "decisionId": "d-rx-query",
-          "optionIds": [
-            "revise"
-          ]
+          "type": "prescription",
+          "prescription": {
+            "op": "acknowledge",
+            "prescription": "herbal",
+            "version": 1,
+            "by": "learner"
+          }
         },
         "actions": [
           {
-            "type": "intervene",
-            "interventionId": "dispense"
+            "type": "prescription",
+            "prescription": {
+              "op": "submit",
+              "prescription": "herbal",
+              "formulation": "omit-liquorice",
+              "key": "early-v2",
+              "by": "learner"
+            }
           }
         ]
       }
@@ -136,7 +177,7 @@
     "expect": {
       "percent": 100,
       "gates": [
-        "g-open-query-intercepted"
+        "g-version-refused"
       ],
       "criticalMissed": [],
       "finished": true
@@ -317,7 +358,10 @@
   {
     "id": "first-visit-only",
     "summary": "Stops after booking the review",
-    "truncateAfter": 45,
+    "truncateAfter": {
+      "type": "intervene",
+      "interventionId": "arrange-review"
+    },
     "expect": {
       "percent": 66,
       "gates": [],
@@ -348,12 +392,24 @@
     "replace": [
       {
         "step": {
-          "type": "intervene",
-          "interventionId": "rx-v2-omit"
+          "type": "prescription",
+          "prescription": {
+            "op": "submit",
+            "prescription": "herbal",
+            "formulation": "omit-liquorice",
+            "key": "ref-v2",
+            "by": "learner"
+          }
         },
         "with": {
-          "type": "intervene",
-          "interventionId": "rx-v2-reduce"
+          "type": "prescription",
+          "prescription": {
+            "op": "submit",
+            "prescription": "herbal",
+            "formulation": "reduce-liquorice",
+            "key": "ref-v2",
+            "by": "learner"
+          }
         }
       }
     ],
@@ -368,33 +424,113 @@
   },
   {
     "id": "two-version-2s",
-    "summary": "Signs a second version 2 (3 g) after the first (refused: one active version)",
+    "summary": "Signs the 3 g form after the omitted one, before supply — it becomes version 3 and is supplied; at review it must go (version 4)",
     "insertBefore": [
       {
         "step": {
-          "type": "intervene",
-          "interventionId": "dispense"
+          "type": "prescription",
+          "prescription": {
+            "op": "dispense",
+            "prescription": "herbal",
+            "version": 3,
+            "key": "ref-supply",
+            "by": "dispensary.dispenser"
+          }
         },
         "actions": [
           {
-            "type": "intervene",
-            "interventionId": "rx-v2-reduce"
+            "type": "prescription",
+            "prescription": {
+              "op": "submit",
+              "prescription": "herbal",
+              "formulation": "reduce-liquorice",
+              "key": "ref-v3",
+              "by": "learner"
+            }
+          },
+          {
+            "type": "prescription",
+            "prescription": {
+              "op": "review",
+              "prescription": "herbal",
+              "version": 3,
+              "by": "dispensary.dispenser"
+            }
           }
         ]
       }
     ],
     "expect": {
       "percent": 100,
-      "gates": [
-        "g-version-refused"
-      ],
+      "gates": [],
       "criticalMissed": [],
       "finished": true
-    }
+    },
+    "replace": [
+      {
+        "step": {
+          "type": "prescription",
+          "prescription": {
+            "op": "dispense",
+            "prescription": "herbal",
+            "version": 2,
+            "key": "ref-supply",
+            "by": "dispensary.dispenser"
+          }
+        },
+        "with": {
+          "type": "prescription",
+          "prescription": {
+            "op": "dispense",
+            "prescription": "herbal",
+            "version": 3,
+            "key": "ref-supply",
+            "by": "dispensary.dispenser"
+          }
+        }
+      },
+      {
+        "step": {
+          "type": "intervene",
+          "interventionId": "continue-v2"
+        },
+        "with": [
+          {
+            "type": "prescription",
+            "prescription": {
+              "op": "submit",
+              "prescription": "herbal",
+              "formulation": "omit-liquorice",
+              "key": "ref-v4",
+              "by": "learner"
+            }
+          },
+          {
+            "type": "prescription",
+            "prescription": {
+              "op": "review",
+              "prescription": "herbal",
+              "version": 4,
+              "by": "dispensary.dispenser"
+            }
+          },
+          {
+            "type": "prescription",
+            "prescription": {
+              "op": "dispense",
+              "prescription": "herbal",
+              "version": 4,
+              "key": "ref-supply-v4",
+              "by": "dispensary.dispenser"
+            }
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "signs-before-answering",
-    "summary": "Signs version 2 before answering the query (refused), then answers and signs",
+    "summary": "Signs version 2 after reading the query but before answering it (refused and recorded), then answers and signs",
     "insertBefore": [
       {
         "step": {
@@ -406,8 +542,14 @@
         },
         "actions": [
           {
-            "type": "intervene",
-            "interventionId": "rx-v2-omit"
+            "type": "prescription",
+            "prescription": {
+              "op": "submit",
+              "prescription": "herbal",
+              "formulation": "omit-liquorice",
+              "key": "early-v2",
+              "by": "learner"
+            }
           }
         ]
       }

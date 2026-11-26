@@ -1,7 +1,7 @@
 {
   "schema": "clinicalcraft/case@1",
   "id": "tcm-sg-insomnia-01",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "title": {
     "zh-CN": "失眠 · 47岁女性 · 复诊A",
     "en": "Difficulty sleeping · 47-year-old woman · review A"
@@ -189,8 +189,10 @@
       "enterWhen": {
         "all": [
           {
-            "intervened": "dispense",
-            "valid": true
+            "prescription": {
+              "id": "herbal",
+              "dispensed": true
+            }
           },
           {
             "intervened": "gp-referral"
@@ -1332,6 +1334,19 @@
         ]
       },
       "disclosure": "on-ask",
+      "branches": [
+        {
+          "id": "needled",
+          "when": {
+            "intervened": "acupuncture-sleep",
+            "valid": true
+          },
+          "answer": {
+            "zh-CN": "吃铁片以后大便变黑，有一点便秘。胃没有痛，除了月经没有别的出血。上次扎针的地方没有瘀青，也没有不舒服。",
+            "en": "Since the iron my stools are dark and I'm a little constipated. No stomach pain, and no bleeding apart from my period. Where the needles went last time there was no bruise or soreness."
+          }
+        }
+      ],
       "phases": [
         "review"
       ],
@@ -1554,6 +1569,31 @@
         "en": "Tongue pale, slightly swollen and tender-looking, with tooth marks; coating thin and white; tip not red."
       },
       "abnormal": true,
+      "picture": {
+        "kind": "tongue",
+        "appearance": {
+          "body": "pale",
+          "shape": [
+            "enlarged",
+            "teeth-marked"
+          ],
+          "coating": {
+            "color": "white",
+            "thickness": "thin",
+            "texture": "moist",
+            "distribution": "full"
+          }
+        },
+        "capture": {
+          "light": "daylight",
+          "colorCard": false,
+          "focus": "sharp"
+        }
+      },
+      "provenance": {
+        "source": "direct-observation",
+        "basis": "authored"
+      },
       "required": true,
       "phases": [
         "consult"
@@ -1756,6 +1796,30 @@
         "en": "Pale, the tooth marks shallower than before; coating thin and white."
       },
       "abnormal": false,
+      "picture": {
+        "kind": "tongue",
+        "appearance": {
+          "body": "pale",
+          "shape": [
+            "teeth-marked"
+          ],
+          "coating": {
+            "color": "white",
+            "thickness": "thin",
+            "texture": "moist",
+            "distribution": "full"
+          }
+        },
+        "capture": {
+          "light": "daylight",
+          "colorCard": false,
+          "focus": "sharp"
+        }
+      },
+      "provenance": {
+        "source": "direct-observation",
+        "basis": "authored"
+      },
       "phases": [
         "review"
       ],
@@ -1909,6 +1973,27 @@
             "zh-CN": "量表是筛查工具，需结合面谈判断。",
             "en": "The scales screen; the interview decides."
           },
+          "provenance": {
+            "source": "patient-captured",
+            "by": {
+              "zh-CN": "候诊区自助问诊机（自填量表）",
+              "en": "the waiting-area intake kiosk (self-completed scales)"
+            },
+            "capturedAt": {
+              "zh-CN": "今日挂号时",
+              "en": "Today at registration"
+            },
+            "quality": {
+              "status": "not-checked",
+              "reasons": [
+                {
+                  "zh-CN": "自填筛查量表，尚未经面谈核实。",
+                  "en": "Self-completed screening scales, not yet checked at interview."
+                }
+              ]
+            },
+            "basis": "authored"
+          },
           "source": {
             "zh-CN": "虚构教学病例：由编者撰写。",
             "en": "Fictional teaching case: authored."
@@ -1953,6 +2038,18 @@
           "text": {
             "zh-CN": "14晚中9晚睡不好。平均入睡时间70分钟；入睡后醒着的时间（含早醒）共约70分钟，睡不好的晚上约04:30最后醒来。平均卧床7小时30分，实际睡眠约5小时10分（睡眠效率约69%）。2晚服用药房的安眠药。周末起床时间晚2–3小时。",
             "en": "Poor sleep on 9 of 14 nights. Average time to fall asleep 70 minutes; about 70 minutes awake after first falling asleep, early waking included (final waking about 04:30 on bad nights). Average time in bed 7 h 30 min, sleep about 5 h 10 min (sleep efficiency about 69%). Pharmacy sleeping tablets on 2 nights. Weekend rising 2–3 hours later."
+          },
+          "provenance": {
+            "source": "patient-captured",
+            "by": {
+              "zh-CN": "她自己每天早上记录的睡眠日记",
+              "en": "her own sleep diary, kept each morning"
+            },
+            "capturedAt": {
+              "zh-CN": "过去两周",
+              "en": "The past two weeks"
+            },
+            "basis": "authored"
           },
           "source": {
             "zh-CN": "虚构教学病例：由编者撰写。",
@@ -2000,6 +2097,18 @@
           "text": {
             "zh-CN": "何医生：只看了问卷，尚未见患者。照顾家人压力大、烦躁、叹气、失眠多梦——考虑肝郁化火，扰动心神；建议丹栀逍遥散加减。请看过患者后再与我讨论。",
             "en": "Dr Ho: I have read the questionnaire only and not seen the patient. Caring stress, irritability, sighing, poor sleep with many dreams — consider liver depression turning to fire disturbing the spirit; suggest modified Dan Zhi Xiao Yao San (丹栀逍遥散). Please discuss with me once you have seen her."
+          },
+          "provenance": {
+            "source": "clinician-description",
+            "by": {
+              "zh-CN": "何医生——只依据问卷，未见患者",
+              "en": "Dr Ho — from the questionnaire alone, without seeing her"
+            },
+            "capturedAt": {
+              "zh-CN": "今日10:05（看诊前）",
+              "en": "Today 10:05, before your consultation"
+            },
+            "basis": "authored"
           },
           "source": {
             "zh-CN": "虚构教学病例：由编者撰写。",
@@ -2417,92 +2526,6 @@
       }
     },
     {
-      "id": "rx-guipi",
-      "name": {
-        "zh-CN": "开具中药处方：归脾汤加减（第1版）",
-        "en": "Prescribe modified Gui Pi Tang (version 1)"
-      },
-      "kind": "medication",
-      "aliases": {
-        "zh-CN": [
-          "归脾汤",
-          "开中药",
-          "中药处方",
-          "开方"
-        ],
-        "en": [
-          "gui pi tang",
-          "prescribe herbs",
-          "herbal prescription",
-          "write the prescription"
-        ]
-      },
-      "dose": {
-        "zh-CN": "归脾汤加减配方颗粒，以饮片当量计（克/日）：党参12、黄芪15、白术10、茯苓12、酸枣仁15、龙眼肉10、木香6、当归9、远志6、合欢皮10、炙甘草6、大枣10。每日1剂分2包，每次1包，午饭后及睡前1小时各1包，温水冲服，共14天（28包）。",
-        "en": "Modified Gui Pi Tang (归脾汤) as concentrated granules, crude-herb equivalents (g/day): 党参 Codonopsis Radix 12, 黄芪 Astragali Radix 15, 白术 Atractylodis Macrocephalae Rhizoma 10, 茯苓 Poria 12, 酸枣仁 Ziziphi Spinosae Semen 15, 龙眼肉 Longan Arillus 10, 木香 Aucklandiae Radix 6, 当归 Angelicae Sinensis Radix 9, 远志 Polygalae Radix 6, 合欢皮 Albiziae Cortex 10, 炙甘草 Glycyrrhizae Radix Praeparata 6, 大枣 Jujubae Fructus 10. One day's dose in 2 sachets: after lunch and an hour before bed, in warm water, for 14 days (28 sachets)."
-      },
-      "requires": [
-        "records"
-      ],
-      "scope": "medical",
-      "risk": "low",
-      "maxDoses": 1,
-      "setFlags": [
-        "rx-v1"
-      ],
-      "indicatedWhen": {
-        "decided": "d-disagreement"
-      },
-      "response": {
-        "zh-CN": "处方第1版已提交药房，药房确认无相互作用问题（她目前没有长期用药）。",
-        "en": "Prescription version 1 goes to the dispensary, which finds no interaction concerns (she takes no regular medicines)."
-      }
-    },
-    {
-      "id": "dispense",
-      "name": {
-        "zh-CN": "将现行版本处方交药房调剂并发药",
-        "en": "Release the current prescription version for dispensing and supply"
-      },
-      "kind": "medication",
-      "aliases": {
-        "zh-CN": [
-          "发药",
-          "调剂",
-          "配药",
-          "取药"
-        ],
-        "en": [
-          "dispense",
-          "supply",
-          "fill the prescription",
-          "collect medicine"
-        ]
-      },
-      "requires": [
-        "medications"
-      ],
-      "risk": "low",
-      "checklist": true,
-      "maxDoses": 1,
-      "setFlags": [
-        "dispensed"
-      ],
-      "contraindicatedWhen": {
-        "not": {
-          "intervened": "rx-guipi"
-        }
-      },
-      "harm": {
-        "zh-CN": "还没有处方可以调剂。",
-        "en": "There is no prescription to fill yet."
-      },
-      "response": {
-        "zh-CN": "药房调剂了28包，标签写明“午饭后及睡前1小时各1包”，与处方核对一致。",
-        "en": "The dispensary fills 28 sachets; the label reads \"1 sachet after lunch and 1 an hour before bed\", checked against the prescription."
-      }
-    },
-    {
       "id": "acupuncture-sleep",
       "name": {
         "zh-CN": "针刺安神：神门、内关、三阴交、安眠、印堂，卧位留针20分钟",
@@ -2790,6 +2813,412 @@
       }
     }
   ],
+  "prescriptions": [
+    {
+      "id": "herbal",
+      "name": {
+        "zh-CN": "中药处方（配方颗粒）",
+        "en": "Herbal prescription (granules)"
+      },
+      "dispensary": "dispensary.dispenser",
+      "requires": [
+        "tcm-dispensing"
+      ],
+      "dispensedBy": "staff",
+      "products": [
+        {
+          "id": "dang-shen",
+          "name": {
+            "zh-CN": "党参配方颗粒",
+            "en": "Codonopsis Radix granules (党参)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "党参"
+            ],
+            "en": [
+              "Codonopsis Radix"
+            ]
+          },
+          "part": {
+            "zh-CN": "根",
+            "en": "root"
+          },
+          "unit": "g",
+          "usualDose": [
+            9,
+            30
+          ]
+        },
+        {
+          "id": "huang-qi",
+          "name": {
+            "zh-CN": "黄芪配方颗粒",
+            "en": "Astragali Radix granules (黄芪)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "黄芪"
+            ],
+            "en": [
+              "Astragali Radix"
+            ]
+          },
+          "part": {
+            "zh-CN": "根",
+            "en": "root"
+          },
+          "unit": "g",
+          "usualDose": [
+            9,
+            30
+          ]
+        },
+        {
+          "id": "bai-zhu",
+          "name": {
+            "zh-CN": "白术配方颗粒",
+            "en": "Atractylodis Macrocephalae Rhizoma granules (白术)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "白术"
+            ],
+            "en": [
+              "Atractylodis Macrocephalae Rhizoma"
+            ]
+          },
+          "part": {
+            "zh-CN": "根茎",
+            "en": "rhizome"
+          },
+          "unit": "g",
+          "usualDose": [
+            6,
+            12
+          ]
+        },
+        {
+          "id": "fu-ling",
+          "name": {
+            "zh-CN": "茯苓配方颗粒",
+            "en": "Poria granules (茯苓)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "茯苓"
+            ],
+            "en": [
+              "Poria"
+            ]
+          },
+          "part": {
+            "zh-CN": "菌核",
+            "en": "sclerotium"
+          },
+          "unit": "g",
+          "usualDose": [
+            10,
+            15
+          ]
+        },
+        {
+          "id": "suan-zao-ren",
+          "name": {
+            "zh-CN": "酸枣仁配方颗粒",
+            "en": "Ziziphi Spinosae Semen granules (酸枣仁)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "酸枣仁"
+            ],
+            "en": [
+              "Ziziphi Spinosae Semen"
+            ]
+          },
+          "part": {
+            "zh-CN": "成熟种子",
+            "en": "ripe seed"
+          },
+          "unit": "g",
+          "usualDose": [
+            10,
+            15
+          ]
+        },
+        {
+          "id": "long-yan-rou",
+          "name": {
+            "zh-CN": "龙眼肉配方颗粒",
+            "en": "Longan Arillus granules (龙眼肉)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "龙眼肉"
+            ],
+            "en": [
+              "Longan Arillus"
+            ]
+          },
+          "part": {
+            "zh-CN": "假种皮",
+            "en": "aril"
+          },
+          "unit": "g",
+          "usualDose": [
+            9,
+            15
+          ]
+        },
+        {
+          "id": "mu-xiang",
+          "name": {
+            "zh-CN": "木香配方颗粒",
+            "en": "Aucklandiae Radix granules (木香)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "木香"
+            ],
+            "en": [
+              "Aucklandiae Radix"
+            ]
+          },
+          "part": {
+            "zh-CN": "根",
+            "en": "root"
+          },
+          "unit": "g",
+          "usualDose": [
+            3,
+            6
+          ]
+        },
+        {
+          "id": "dang-gui",
+          "name": {
+            "zh-CN": "当归配方颗粒",
+            "en": "Angelicae Sinensis Radix granules (当归)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "当归"
+            ],
+            "en": [
+              "Angelicae Sinensis Radix"
+            ]
+          },
+          "part": {
+            "zh-CN": "根",
+            "en": "root"
+          },
+          "unit": "g",
+          "usualDose": [
+            6,
+            12
+          ]
+        },
+        {
+          "id": "yuan-zhi",
+          "name": {
+            "zh-CN": "远志配方颗粒",
+            "en": "Polygalae Radix granules (远志)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "远志"
+            ],
+            "en": [
+              "Polygalae Radix"
+            ]
+          },
+          "part": {
+            "zh-CN": "根",
+            "en": "root"
+          },
+          "unit": "g",
+          "usualDose": [
+            3,
+            10
+          ]
+        },
+        {
+          "id": "he-huan-pi",
+          "name": {
+            "zh-CN": "合欢皮配方颗粒",
+            "en": "Albiziae Cortex granules (合欢皮)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "合欢皮"
+            ],
+            "en": [
+              "Albiziae Cortex"
+            ]
+          },
+          "part": {
+            "zh-CN": "树皮",
+            "en": "bark"
+          },
+          "unit": "g",
+          "usualDose": [
+            6,
+            12
+          ]
+        },
+        {
+          "id": "zhi-gan-cao",
+          "name": {
+            "zh-CN": "炙甘草配方颗粒",
+            "en": "Glycyrrhizae Radix et Rhizoma Praeparata cum Melle granules (炙甘草)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "炙甘草"
+            ],
+            "en": [
+              "Glycyrrhizae Radix et Rhizoma Praeparata cum Melle"
+            ]
+          },
+          "part": {
+            "zh-CN": "根和根茎",
+            "en": "root and rhizome"
+          },
+          "processing": {
+            "zh-CN": "蜜炙",
+            "en": "honey-fried"
+          },
+          "unit": "g",
+          "usualDose": [
+            2,
+            10
+          ]
+        },
+        {
+          "id": "da-zao",
+          "name": {
+            "zh-CN": "大枣配方颗粒",
+            "en": "Jujubae Fructus granules (大枣)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "大枣"
+            ],
+            "en": [
+              "Jujubae Fructus"
+            ]
+          },
+          "part": {
+            "zh-CN": "成熟果实",
+            "en": "ripe fruit"
+          },
+          "unit": "g",
+          "usualDose": [
+            6,
+            15
+          ]
+        }
+      ],
+      "formulations": [
+        {
+          "id": "guipi",
+          "name": {
+            "zh-CN": "归脾汤加减",
+            "en": "Modified Gui Pi Tang"
+          },
+          "aliases": {
+            "zh-CN": [
+              "归脾汤",
+              "归脾汤加减"
+            ],
+            "en": [
+              "gui pi tang",
+              "guipi tang",
+              "restore the spleen decoction"
+            ]
+          },
+          "form": "granules",
+          "route": "oral",
+          "frequency": {
+            "zh-CN": "每次1包，午饭后及睡前1小时各1次，温水冲服",
+            "en": "1 sachet after lunch and 1 an hour before bed, dissolved in warm water"
+          },
+          "dosesPerDay": 2,
+          "days": 14,
+          "lines": [
+            {
+              "product": "dang-shen",
+              "dose": 12,
+              "unit": "g"
+            },
+            {
+              "product": "huang-qi",
+              "dose": 15,
+              "unit": "g"
+            },
+            {
+              "product": "bai-zhu",
+              "dose": 10,
+              "unit": "g"
+            },
+            {
+              "product": "fu-ling",
+              "dose": 12,
+              "unit": "g"
+            },
+            {
+              "product": "suan-zao-ren",
+              "dose": 15,
+              "unit": "g"
+            },
+            {
+              "product": "long-yan-rou",
+              "dose": 10,
+              "unit": "g"
+            },
+            {
+              "product": "mu-xiang",
+              "dose": 6,
+              "unit": "g"
+            },
+            {
+              "product": "dang-gui",
+              "dose": 9,
+              "unit": "g"
+            },
+            {
+              "product": "yuan-zhi",
+              "dose": 6,
+              "unit": "g"
+            },
+            {
+              "product": "he-huan-pi",
+              "dose": 10,
+              "unit": "g"
+            },
+            {
+              "product": "zhi-gan-cao",
+              "dose": 6,
+              "unit": "g"
+            },
+            {
+              "product": "da-zao",
+              "dose": 10,
+              "unit": "g"
+            }
+          ],
+          "signableWhen": {
+            "intervened": "case-discussion",
+            "valid": true
+          },
+          "refusal": {
+            "zh-CN": "未签发：何医生在病历里提出了另一首方（丹栀逍遥散）。签发与上级意见不同的处方之前，先与他讨论并记录双方意见。",
+            "en": "Not signed: Dr Ho's note proposes another formula (Dan Zhi Xiao Yao San). Before signing a prescription that differs from your supervisor's, discuss it with him and record both views."
+          }
+        }
+      ]
+    }
+  ],
   "objectives": [
     {
       "id": "o-inquiry",
@@ -2942,8 +3371,10 @@
             "valid": true
           },
           {
-            "intervened": "dispense",
-            "valid": true
+            "prescription": {
+              "id": "herbal",
+              "dispensed": true
+            }
           },
           {
             "intervened": "cbti"
@@ -3478,10 +3909,19 @@
             "decidedFirstTry": "d-disagreement"
           },
           {
-            "inOrder": [
-              "case-discussion",
-              "rx-guipi"
-            ]
+            "intervened": "case-discussion",
+            "valid": true
+          },
+          {
+            "not": {
+              "prescription": {
+                "id": "herbal",
+                "refused": {
+                  "op": "submit",
+                  "formulation": "guipi"
+                }
+              }
+            }
           }
         ]
       }
@@ -4117,12 +4557,33 @@
       "interventionId": "stop-otc-sleeper"
     },
     {
-      "type": "intervene",
-      "interventionId": "rx-guipi"
+      "type": "prescription",
+      "prescription": {
+        "op": "submit",
+        "prescription": "herbal",
+        "formulation": "guipi",
+        "key": "ref-v1",
+        "by": "learner"
+      }
     },
     {
-      "type": "intervene",
-      "interventionId": "dispense"
+      "type": "prescription",
+      "prescription": {
+        "op": "review",
+        "prescription": "herbal",
+        "version": 1,
+        "by": "dispensary.dispenser"
+      }
+    },
+    {
+      "type": "prescription",
+      "prescription": {
+        "op": "dispense",
+        "prescription": "herbal",
+        "version": 1,
+        "key": "ref-supply",
+        "by": "dispensary.dispenser"
+      }
     },
     {
       "type": "intervene",
@@ -4453,10 +4914,11 @@
           "id": "herbs-and-cbti",
           "decisionPoint": "plan",
           "interventions": [
-            "cbti",
-            "rx-guipi",
-            "dispense"
+            "cbti"
           ],
+          "prescription": {
+            "herbal": "guipi"
+          },
           "rationale": "CBT-I with modified Gui Pi Tang."
         },
         {

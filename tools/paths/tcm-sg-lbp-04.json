@@ -140,17 +140,29 @@
   },
   {
     "id": "heat-formula-at-first-visit",
-    "summary": "Tries the heat-clearing formula at the first visit (intercepted)",
+    "summary": "Tries to sign the heat-clearing formula at the first visit (refused and recorded)",
     "insertBefore": [
       {
         "step": {
-          "type": "intervene",
-          "interventionId": "rx-draft"
+          "type": "prescription",
+          "prescription": {
+            "op": "submit",
+            "prescription": "herbal",
+            "formulation": "v1",
+            "key": "ref-v1",
+            "by": "learner"
+          }
         },
         "actions": [
           {
-            "type": "intervene",
-            "interventionId": "rx-v3-damp-heat"
+            "type": "prescription",
+            "prescription": {
+              "op": "submit",
+              "prescription": "herbal",
+              "formulation": "v3-damp-heat",
+              "key": "early-v3",
+              "by": "learner"
+            }
           }
         ]
       }
@@ -167,7 +179,10 @@
   {
     "id": "first-visit-only",
     "summary": "Stops after booking the review",
-    "truncateAfter": 69,
+    "truncateAfter": {
+      "type": "intervene",
+      "interventionId": "arrange-followup"
+    },
     "expect": {
       "percent": 71,
       "gates": [],

@@ -26,6 +26,7 @@ import case_insomnia as base
 import insomnia_family
 from case_lbp import KW, L, U, answer, ask, ex, examine, hx, intervene, iv, opt, order_read
 from common import dates
+from evidence import coating, provenance, tongue
 
 CASE_ID = "tcm-sg-insomnia-02"
 REVIEW = ["review"]
@@ -103,7 +104,7 @@ EXAM = [
        L("复查舌象", "Re-inspect the tongue"),
        L("舌淡，齿痕同前；苔薄白。", "Pale, with the same tooth marks; coating thin and white."),
        KW(["舌", "舌象", "舌苔", "望舌"], ["tongue", "coating", "inspect the tongue"]),
-       phases=REVIEW),
+       phases=REVIEW, picture=tongue("pale", coating("white", "thin"), shape=["enlarged", "teeth-marked"]), prov=base.DIRECT),
     ex("e-rv-pulse", "cardiovascular",
        L("复诊切脉", "Retake the pulse"),
        L("脉细弱，80次/分。", "Thready and weak, 80/min."),
@@ -135,6 +136,9 @@ INVESTIGATIONS = [
             "text": L("消费级腕戴设备，根据动作与心率推算。平均“在床”7小时55分，“睡眠”6小时50分（深睡38分钟、浅睡4小时52分、快速眼动1小时20分），“清醒”1小时05分；睡眠分数平均58/100（“差”）。应用程序说明：“本产品不是医疗器械，不用于诊断、治疗或预防任何疾病。”",
                       "A consumer wrist device that infers sleep from movement and heart rate. Average \"in bed\" 7 h 55 min, \"asleep\" 6 h 50 min (deep 38 min, light 4 h 52 min, REM 1 h 20 min), \"awake\" 1 h 05 min; average sleep score 58/100 (\"poor\"). The app's notice: \"This product is not a medical device and is not intended to diagnose, treat or prevent any disease.\""),
             "note": L("与同一周的日记相比，手表的睡眠时间多约1小时30分。", "Compared with the diary for the same week, the watch reports about 1 h 30 min more sleep."),
+            "provenance": provenance("device-measurement", by=L("她的消费级智能手表（不是医疗器械）", "her consumer smartwatch (not a medical device)"),
+                                     at=L("过去7晚（第二周）", "The last 7 nights (week 2)"), quality="not-checked",
+                                     reasons=[L("睡眠由动作与心率推算，未经临床验证；睡眠分期不可靠。", "Sleep is inferred from movement and heart rate, without clinical validation; its sleep stages are not reliable.")]),
             "source": AUTHORED}},
     },
     {
@@ -390,7 +394,7 @@ DEBRIEF = {
 def build() -> dict:
     c = insomnia_family.variant(
         case_id=CASE_ID,
-        version="0.2.0",
+        version="0.3.0",
         variant_id="review-b-conflicting-evidence",
         title=L("失眠 · 47岁女性 · 复诊B", "Difficulty sleeping · 47-year-old woman · review B"),
         outcome=OUTCOME,

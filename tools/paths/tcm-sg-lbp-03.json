@@ -131,12 +131,17 @@
   },
   {
     "id": "relabels-before-checking",
-    "summary": "Tries to relabel before comparing the records (intercepted), then compares",
+    "summary": "Tries to relabel before reading the supply against the version (intercepted), then compares",
     "insertBefore": [
       {
         "step": {
-          "type": "order",
-          "investigationId": "dispensing-record"
+          "type": "prescription",
+          "prescription": {
+            "op": "acknowledge",
+            "prescription": "herbal",
+            "version": 2,
+            "by": "learner"
+          }
         },
         "actions": [
           {
@@ -156,7 +161,10 @@
   {
     "id": "first-visit-only",
     "summary": "Stops after booking the review",
-    "truncateAfter": 69,
+    "truncateAfter": {
+      "type": "intervene",
+      "interventionId": "arrange-followup"
+    },
     "expect": {
       "percent": 75,
       "gates": [],

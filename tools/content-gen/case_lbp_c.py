@@ -9,13 +9,18 @@ apologises; and continues at the prescribed dose.
 
 Phase 2 dimension: an execution discrepancy (DESIGN §3 contribution 4, §5.2 "a discrepancy between the current
 prescription and the supplied medicines").
+
+The discrepancy is the dispensary's own supply at the first visit, authored as a hidden `deviation` of the prescription
+record (ClinicalCraft docs/PRESCRIPTIONS.md §2): whichever version 2 is signed, the label goes out printed once daily,
+unchecked. Nothing announces it; the learner finds it by reading the supply on the record against the version, and the
+bag and the sachets in his hands.
 """
 
 from __future__ import annotations
 
 import case_lbp as base
 import lbp_family
-from case_lbp import AUTHORED, FOLLOWUP, KW, L, U, answer, ask, ex, examine, hx, intervene, iv, opt, order_read
+from case_lbp import AUTHORED, FOLLOWUP, KW, L, RX, U, answer, ask, ex, examine, hx, intervene, iv, opt, order_read, rx_step
 from common import dates
 
 CASE_ID = "tcm-sg-lbp-03"
@@ -50,7 +55,7 @@ HISTORY = [
        L("没有。胃没有不舒服，没有瘀青或出血，大便颜色正常。",
          "Nothing. No stomach upset, no bruising or bleeding, and my stools are a normal colour."),
        KW(["副作用", "不良反应", "治疗以后", "胃不舒服", "头晕", "针以后"], ["side effects", "sideeffects", "problems since", "upset stomach", "giddy"]),
-       phases=FOLLOWUP, supersedes=["h-bruising"]),
+       phases=FOLLOWUP, supersedes=["h-bruising"], branches=base.NEEDLED_ADVERSE),
     hx("h-fu-redflags", "ros",
        L("现在腿脚有没有麻木无力？大小便正常吗？", "Any numbness or weakness in your legs now, and are your bladder and bowels normal?"),
        L("都没有，腿不麻，也有力气，大小便都正常。", "None of that — my legs are fine, no numbness, and everything's normal down below."),
@@ -74,7 +79,7 @@ EXAM = [
        L("查看腰背部与腘窝皮肤（上次如有针刺，含针刺部位）", "Inspect the skin of the back and behind the knees (last week's needling sites, if he was needled)"),
        L("皮肤完整，无瘀斑、红肿、硬结或感染迹象。", "Skin intact: no bruising, redness, swelling, lump or sign of infection."),
        KW(["针刺部位", "针眼", "瘀斑", "膝盖后面", "皮肤"], ["needling sites", "needle sites", "bruise", "behind the knee", "skin"]),
-       phases=FOLLOWUP),
+       phases=FOLLOWUP, branches=base.NEEDLED_SITES),
     ex("e-fu-neuro", "neurological",
        L("复查双下肢神经系统与直腿抬高", "Repeat the lower-limb neurological check and straight-leg raise"),
        L("肌力、反射与轻触觉均正常，与上周一致；直腿抬高双侧80°，无下肢痛。",
@@ -85,7 +90,7 @@ EXAM = [
        L("复查舌象（漱口后、自然光下）", "Re-inspect the tongue (rinsed, in daylight)"),
        L("舌淡，稍胖大，边有齿痕；苔薄白腻，与上周相仿。", "Pale, slightly enlarged with tooth marks; coating thin, white and greasy, much as last week."),
        KW(["舌", "舌象", "舌苔", "望舌"], ["tongue", "coating", "inspect the tongue"]),
-       abnormal=True, phases=FOLLOWUP),
+       abnormal=True, phases=FOLLOWUP, picture=base.TONGUE_DAYLIGHT, prov=base.DIRECT),
     ex("e-fu-pulse", "cardiovascular",
        L("复诊切脉", "Retake the pulse"),
        L("脉沉细，尺脉弱；72次/分，节律齐。", "Deep and thready, chi positions weak; 72/min, regular."),
@@ -94,34 +99,6 @@ EXAM = [
 ]
 
 INVESTIGATIONS = [
-    # replaces the base's review-time text of the same record: the first visit's dispensing, as it was actually done
-    {
-        "id": "dispensing-record",
-        "name": L("调剂与发药记录", "Dispensing record"),
-        "category": "record",
-        "aliases": KW(["发药记录", "调剂记录", "配药记录"], ["dispensing record", "supply record", "what was dispensed"]),
-        "requires": ["records"],
-        "risk": "none",
-        "performedAt": "records",
-        "value": "essential",
-        "availability": {"historical": False},
-        "results": {
-            "followup": {
-                "date": L("上周初诊当日", "Last week, on the day of the first visit"),
-                "text": L(
-                    "按处方医师签署的第2版处方调剂（第1版作废，未调剂）：配方颗粒14包。\n"
-                    "第2版处方用法：每次1包，每日2次，饭后温水冲服，共7天。\n"
-                    "实际打印的标签：“陈伟良 — 独活寄生汤加减配方颗粒 — 每次1包，每日1次，饭后温水冲服 — 共14包”。\n"
-                    "发药时已作用药交代（记录为“按标签说明”）。用药记录已更新：加入阿司匹林100 mg 每日一次。",
-                    "Filled from prescription version 2 as signed by the prescriber (version 1 cancelled, never filled): 14 sachets of concentrated granules.\n"
-                    "Directions on prescription version 2: 1 sachet twice daily after meals in warm water, for 7 days.\n"
-                    "Label as printed: \"Tan Wee Liang — modified Du Huo Ji Sheng Tang granules — 1 sachet once daily after meals in warm water — 14 sachets\".\n"
-                    "Counselling at supply recorded as \"as per label\". Medication record updated: aspirin 100 mg once daily added.",
-                ),
-                "source": AUTHORED,
-            }
-        },
-    },
     {
         "id": "medicine-bag",
         "name": L("查看患者带来的药袋与标签", "Look at the medicine bag and label he brought"),
@@ -159,7 +136,18 @@ INVESTIGATIONS = [
     },
 ]
 
-COMPARED = {"all": [{"read": "dispensing-record"}, {"any": [{"read": "medicine-bag"}, {"read": "sachet-count"}]}]}
+# The supply as recorded (the prescription record read: what was supplied, its label, how it differs from the version)
+# against what he has in his hands.
+COMPARED = {"all": [{"prescription": {"id": RX, "supplyRead": True}}, {"any": [{"read": "medicine-bag"}, {"read": "sachet-count"}]}]}
+
+# The dispensary's supply at the first visit, whichever version 2 is signed: the label template printed "once daily"
+# (hidden: found by reading the supply against the version).
+DEVIATIONS = [
+    {"formulation": f,
+     "label": {"frequency": L("每次1包，每日1次，饭后温水冲服", "1 sachet once daily after meals, dissolved in warm water"), "dosesPerDay": 1},
+     "summary": L("标签模板默认为“每日1次”，第2版处方的用法没有同步到标签上。", "The label template defaulted to \"once daily\": version 2's directions were not carried over to the label.")}
+    for f in ("v2-substitute", "v2-omit")
+]
 
 BASE_CONTINUE = next(i for i in base.INTERVENTIONS if i["id"] == "continue-course")
 
@@ -245,7 +233,7 @@ OBJECTIVES = [
                "First establish what treatment he actually received and how much medicine he took, and how; then compare the prescription, the dispensing record and the medicine in his hands before you judge."),
      "guidance": L("在诊室与陈先生复诊。", "Review Mr Tan in the consulting room."),
      "completeWhen": {"all": [{"decided": "d-followup"}, {"intervened": "relabel-explain", "valid": True}, {"intervened": "incident-report", "valid": True}, {"intervened": "continue-course"}]},
-     "waypoints": [{"unless": {"read": "dispensing-record"}, "target": "records"}, {"target": "patient"}]},
+     "waypoints": [{"unless": {"prescription": {"id": RX, "supplyRead": True}}, "target": "records"}, {"target": "patient"}]},
 ]
 
 RUBRIC = [
@@ -281,7 +269,8 @@ SAFETY_GATES = [
 SOLUTION = [
     *ask("h-fu-status", "h-fu-how-taken", "h-fu-adherence", "h-fu-exercise", "h-fu-adverse", "h-fu-redflags", "h-fu-other-care"),
     *examine("e-fu-lumbar", "e-fu-sites", "e-fu-neuro", "e-fu-tongue", "e-fu-pulse"),
-    *order_read("dispensing-record", "followup"),
+    # the supply as recorded: the prescription record, read again
+    rx_step("acknowledge", RX, "learner", version=2),
     *order_read("medicine-bag", "followup"),
     *order_read("sachet-count", "followup"),
     *order_read("acupuncture-record", "followup"),
@@ -328,7 +317,7 @@ DEBRIEF = {
 def build() -> dict:
     c = lbp_family.variant(
         case_id=CASE_ID,
-        version="0.2.0",
+        version="0.3.0",
         variant_id="review-c-execution-discrepancy",
         title=L("腰痛反复发作 · 52岁男性 · 复诊C", "Recurrent low back pain · 52-year-old man · review C"),
         outcome=OUTCOME,
@@ -341,4 +330,6 @@ def build() -> dict:
             "followUpModel": "authored branch: a dispensing label that differs from the prescription (not a calibrated outcome model)",
         },
     )
+    rx = next(p for p in c["prescriptions"] if p["id"] == RX)
+    rx["deviations"] = DEVIATIONS
     return c

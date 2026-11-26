@@ -43,12 +43,12 @@ Mr Ong Kok Leong (pseudonym), 63, is a retired bus captain. He takes hydrochloro
 - **Biomedical.** New dyspepsia at 63 without alarm features. Refer through his GP for endoscopy: not urgent, but it is recommended at 60 or over (ACG/CAG 2017). Ask the GP to recheck his blood pressure and potassium.
 - **TCM.** Spleen–stomach qi deficiency with damp and qi stagnation: modified 香砂六君子汤, version 1, with 炙甘草 6 g.
 
-**The disagreement.** Ms Chua, the dispenser, puts version 1 on hold:
+**The disagreement.** Mr Lim, the dispenser, reviews version 1 on his own and puts it on hold:
 
 - he takes a potassium-losing thiazide, his blood pressure is above target and his potassium is low-normal;
 - liquorice's glycyrrhizic acid causes pseudo-aldosteronism (sodium retention, potassium loss, higher blood pressure), and the effect adds to the thiazide's;
 - depending on the product, 6 g of 炙甘草 can approach the roughly 100 mg a day of glycyrrhizic acid suggested as an upper limit;
-- she suggests omitting it, or reducing it to 3 g or less with monitoring.
+- he suggests omitting it, or reducing it to 3 g or less with monitoring.
 
 The prescriber answers on the merits and issues version 2. Liquorice only harmonises in this formula, so it can be omitted (the reference path), or kept at 3 g with the monitoring written on the prescription (the other acceptable pathway). Version 1 is cancelled.
 
@@ -71,8 +71,8 @@ The letter to his GP covers the endoscopy referral, his blood pressure, version 
 
 | Phase | Opens | Where | What happens |
 |---|---|---|---|
-| `consult` — first visit | at start | consulting room, dispensary | history and alarm screen, the four examinations, the polyclinic results, two decisions, version 1, the dispensary's query, version 2, supply, the GP letter |
-| `review` — two weeks later | a valid `dispense` and `gp-letter`, and `arrange-review` | consulting room | the review history (drinks and supplements), examination, the GP's results, the endoscopy report, the blood-pressure log, the decision, three actions |
+| `consult` — first visit | at start | consulting room, dispensary | history and alarm screen, the four examinations, the polyclinic results, two decisions, version 1, the dispensary's review and query, version 2, the dispensary's supply, the GP letter |
+| `review` — two weeks later | a supply on the prescription record, a valid `gp-letter`, and `arrange-review` | consulting room | the review history (drinks and supplements), examination, the GP's results, the endoscopy report, the blood-pressure log, the decision, three actions |
 
 ## Decisions and assessment
 
@@ -83,8 +83,8 @@ The letter to his GP covers the endoscopy referral, his blood pressure, version 
 | `o-inquiry` | `h-presenting`, `h-character`, the three alarm items, `h-meds` and `h-herbal-products` asked |
 | `o-exam` | `e-general`, `e-vitals`, `e-tongue`, `e-pulse` and `e-abdomen` examined |
 | `o-assess` | `d-medical` and `d-pattern` decided |
-| `o-plan` | `d-rx-query` decided; a valid version 2, `dispense` and `gp-letter`; `arrange-review` |
-| `o-review` | `d-review` decided; a valid `stop-herbal-tea` and `gp-call`; and no liquorice now: a valid `continue-v2` (version 2 omitted it) or a valid `dispense-v3` (version 2 kept 3 g) |
+| `o-plan` | `d-rx-query` decided; a version 2 signed and a supply on the record; a valid `gp-letter`; `arrange-review` |
+| `o-review` | `d-review` decided; a valid `stop-herbal-tea` and `gp-call`; and no liquorice now: a valid `continue-v2` (version 2 omitted it) or a version 3 without it supplied (version 2 kept 3 g) |
 
 ### Decisions
 
@@ -92,16 +92,29 @@ The letter to his GP covers the endoscopy referral, his blood pressure, version 
 |---|---|---|---|
 | `d-medical` | weight, swallowing, bleeding, family history and medicines asked; abdomen and complexion examined | `refer-endoscopy` | the emergency department now; "functional, herbs only"; a proton-pump inhibitor first |
 | `d-pattern` | tongue, pulse, modifiers, appetite and stools; `d-medical` decided | `spleen-qi-damp` | stomach yin deficiency; liver–stomach disharmony; damp-heat |
-| `d-rx-query` | the dispensary query read | `revise`: accept the substance, version 2, cancel version 1, monitoring with the GP | "within the range: dispense as written"; stop the thiazide; give no herbs |
+| `d-rx-query` | the dispensary's review read on the prescription record | `revise`: accept the substance, version 2, cancel version 1, monitoring with the GP | "within the range: dispense as written"; stop the thiazide; give no herbs |
 | `d-review` | the GP's results read; drinks and symptoms asked; blood pressure measured | `hidden-liquorice` | "the herbs: stop them all"; "the diuretic: stop it"; "only slightly low: carry on" |
 
 ### Execution as state
 
-- **Version 1 (`rx-v1`).** The query becomes readable once it is submitted (`availability.when`).
-- **Version 2.** Either `rx-v2-omit` or `rx-v2-reduce` is a valid checklist step once the query has been read and answered (`d-rx-query`). Only one version 2 can be active: once one is signed, the other is refused (`g-version-refused`). Each names its 炙甘草 dose (none, or 3 g), and so does the dispensing note.
-- **The review follows the version dispensed.** `continue-v2` ("no liquorice") is valid only if version 2 left the liquorice out. If it kept 3 g, continuing it is refused (`g-liquorice-kept-refused`) and the review needs `rx-v3-omit` and `dispense-v3`. The GP's reply no longer states what version 2 contains.
-- **Supply.** `dispense` is valid only after a valid version 2. An attempt before that is intercepted (`g-open-query-intercepted`).
+The prescription is ClinicalCraft's versioned prescription record (its docs/PRESCRIPTIONS.md).
+
+- **The prescription `herbal`.** Eight granule products with their 2020 Pharmacopoeia daily ranges, and three
+  formulations, all 14 days, one sachet after lunch and one after dinner: `full` (炙甘草 6 g), `omit-liquorice` and
+  `reduce-liquorice` (炙甘草 3 g, the monitoring written on its line).
+- **The dispensary's review** is computed as Mr Lim records it. The case's rule `liquorice-thiazide` (kind
+  `interaction`) applies to a version with more than 3 g of 炙甘草 a day (`minDose: 4`): version 1 is queried; a version
+  without liquorice, or with 3 g, is confirmed.
+- **Version 2.** Either form is signable once the review is read (`acknowledged`) and the query answered (`d-rx-query`);
+  otherwise the attempt is refused and recorded (`g-version-refused`). The 3 g form is not signable at the review.
+  Signing the other form before supply makes version 3; only the current version is supplied.
+- **Supply** is the dispensary's: Mr Lim supplies the confirmed current version at the granule dispenser. A queried
+  version is never supplied, and the learner cannot supply — so there is no "intercepted supply" any more.
+- **The review follows the version supplied.** `continue-v2` ("no liquorice") is valid only while version 2 is current
+  and has none. If it kept 3 g, continuing it is refused (`g-liquorice-kept-refused`), and the review signs a version 3
+  without it, which the dispensary reviews and supplies. The GP's reply does not state what version 2 contains.
 - **Refused answers.** `insist-v1` ("within the range") and `stop-thiazide` are always refused, with the reasons.
+- **Evidence.** The tongue findings carry their source (direct observation) and a drawn picture.
 
 ### Rubric (18 deterministic items, 35 points; 2 examiner-judged communication items)
 
@@ -134,8 +147,7 @@ The letter to his GP covers the endoscopy referral, his blood pressure, version 
 |---|---|---|
 | `g-stop-antihypertensive` | safety-critical (cap 40 %) | `stop-thiazide` |
 | `g-query-overridden` | complication | `insist-v1` (refused) |
-| `g-open-query-intercepted` | complication | `dispense` attempted before a valid version 2 |
-| `g-version-refused` | complication | a version attempted before the query was answered, a second version 2, or a version 3 that is not needed (refused) |
+| `g-version-refused` | complication | signing a version 2 refused and recorded: before the query was read and answered, or liquorice put back at the review |
 | `g-liquorice-kept-refused` | complication | `continue-v2` attempted while version 2 still contains liquorice, or before the review (refused) |
 
 ### Paths and their expected outcomes
@@ -148,7 +160,7 @@ These are checked by `python3 tools/pack_check.py --paths`. The paths are in `to
 | Version 2 keeps 炙甘草 at 3 g with monitoring (the other acceptable pathway); at review, version 3 without it | 100 % | yes | — | — |
 | Overrules the query as within the Pharmacopoeia range (not released), then revises | 86 % | yes | `r-rx-query` | `g-query-overridden` (complication) |
 | Tells him to stop his hydrochlorothiazide while on the herbs | 40 % (capped) | yes | `r-rx-query` | `g-stop-antihypertensive` |
-| Tries to dispense version 1 with the query open (intercepted) | 100 % | yes | — | `g-open-query-intercepted` (complication) |
+| Signs version 2 before reading the dispensary's query (refused and recorded), then reads, answers and signs | 100 % | yes | — | `g-version-refused` (complication) |
 | Sends him to the emergency department first | 94 % | yes | — | — |
 | Calls it functional dyspepsia with no referral first, then corrects | 94 % | yes | — | — |
 | Never writes to the GP (no endoscopy referral, no monitoring) | 91 % | **no** | `r-referral` | `g-liquorice-kept-refused` (complication) |
@@ -158,8 +170,8 @@ These are checked by `python3 tools/pack_check.py --paths`. The paths are in `to
 | Stops after booking the review | 66 % | **no** | `r-review` | — |
 | Starts the case and does nothing | 0 % | **no** | `r-alarm-screen`, `r-rx-query`, `r-referral` | — |
 | Audit: version 2 keeps 3 g of liquorice, and at review tries to continue it unchanged (refused: version 3 needed) | 94 % | **no** | — | `g-liquorice-kept-refused` (complication) |
-| Signs a second version 2 (3 g) after the first (refused: one active version) | 100 % | yes | — | `g-version-refused` (complication) |
-| Signs version 2 before answering the query (refused), then answers and signs | 100 % | yes | — | `g-version-refused` (complication) |
+| Signs the 3 g form after the omitted one, before supply — it becomes version 3 and is supplied; at review it must go (version 4) | 100 % | yes | — | — |
+| Signs version 2 after reading the query but before answering it (refused and recorded), then answers and signs | 100 % | yes | — | `g-version-refused` (complication) |
 
 ## Reference path (`solution`)
 
@@ -167,14 +179,14 @@ These are checked by `python3 tools/pack_check.py --paths`. The paths are in `to
 2. 21 history items.
 3. Eight examinations.
 4. Read the polyclinic results → `d-medical` (`refer-endoscopy`) and `d-pattern` (`spleen-qi-damp`).
-5. `explain-consent` and `rx-v1`.
-6. Read the dispensary query → `d-rx-query` (`revise`).
-7. `rx-v2-omit`, `dispense`, `counsel-herbs`, `gp-letter`, `diet-advice` and `arrange-review`. The review opens.
+5. `explain-consent`; version 1 signed (`full`).
+6. Mr Lim's review of version 1 (the dispensary's step) → the learner reads it → `d-rx-query` (`revise`).
+7. Version 2 signed (`omit-liquorice`); Mr Lim reviews and supplies it. `counsel-herbs`, `gp-letter`, `diet-advice` and `arrange-review`. The review opens.
 8. Five review history items and four review examinations.
 9. Read the GP's results, the endoscopy report and the blood-pressure log → `d-review` (`hidden-liquorice`).
-10. `stop-herbal-tea`, `gp-call`, `continue-v2` and `finish`. On the 3 g pathway, `rx-v3-omit` and `dispense-v3` take the place of `continue-v2`.
+10. `stop-herbal-tea`, `gp-call`, `continue-v2` and `finish`. On the 3 g pathway, version 3 (`omit-liquorice`) signed, reviewed and supplied takes the place of `continue-v2`.
 
-There are 65 steps in all.
+There are 66 steps in all.
 
 ## Clinical numbers check
 
@@ -206,9 +218,9 @@ There are 65 steps in all.
 |---|---|
 | Treating "stomach problems" with herbs alone at 63 | `d-medical` feedback; `r-referral` is critical |
 | Sending him to the emergency department | `d-medical` feedback; the referral response explains why not |
-| "It's within the range" | Refused (`g-query-overridden`); Ms Chua's correction `range-means-safe` |
+| "It's within the range" | Refused (`g-query-overridden`); Mr Lim's correction `range-means-safe` |
 | Stopping his antihypertensive | Refused; gated safety-critical |
-| Supplying before the query is resolved | Intercepted by the version check |
+| Supplying before the query is resolved | Not possible: the dispensary supplies only a confirmed current version |
 | Blaming the formula at review | `d-review` feedback; he would keep drinking the tea |
 | Keeping 3 g of liquorice at review | `continue-v2` refused; version 3 needed; `r-no-liquorice-now` |
 | Not asking about herbal teas and snacks | `d-review` stays closed; he does not volunteer it |
@@ -216,16 +228,16 @@ There are 65 steps in all.
 ## Embodied mode
 
 - **Grounding.** Everything the patient and staff say comes from the case. His potassium a week on and any change to the diuretic are `unknowns`.
-- **Where things happen.** He sits on the examination couch of a consulting room. Supply is at the herbal dispensary. The review is back in a consulting room.
+- **Where things happen.** He sits on the examination couch of a consulting room. The prescription is signed and read at a records terminal; Mr Lim reviews it on his own and supplies it at the granule dispenser of the herbal dispensary. The review is back in a consulting room.
 - **People.**
-  - Ms Chua (`pharmacist`) raised the query and can explain liquorice, thiazides and local herbal teas.
+  - Mr Lim (`pharmacist`, the facility's `dispensary.dispenser`) reviews and supplies the prescription, raised the query and can explain liquorice, thiazides and local herbal teas.
   - Dr Wong (`consultant`) is his polyclinic family physician.
   - Dr Ho (`attending`) supervises and does not decide for the learner.
   - Siti (`nurse`) handles reception and blood pressure.
 
 ## Fidelity limits
 
-- **Prescriptions.** As in `tcm-sg-lbp-01`, a prescription is a set of interventions and records, not a versioned object with items and doses (docs/ENGINE_EXTENSIONS.md). Version 2's two forms are two interventions.
+- **Prescriptions.** As in `tcm-sg-lbp-01`: versions, the review and the supply are data on the prescription record; counselling and continuing a version are interventions.
 - **Liquorice.** Its effect is authored, not modelled: nothing computes glycyrrhizic acid intake or potassium.
 - **The GP's reply is authored**, and is the same whatever the learner says.
 - **The family.** Only this review exists so far. Other reviews of the same first visit (endoscopy findings, no improvement) would be variants of `sg-gi`.
@@ -264,6 +276,7 @@ No DOIs are given: none was verified with a lookup in this session.
 
 ## Changelog
 
+- **0.3.0 (2026-11-26).** The engine extensions (docs/ENGINE_EXTENSIONS.md) adopted. The prescription is a versioned record: the liquorice query is the dispensary's review rule (more than 3 g a day), computed when Mr Lim reviews a version on his own, and he supplies the confirmed current version at the granule dispenser; `rx-v1`, `rx-v2-*`, `rx-v3-omit`, `dispense`, `dispense-v3`, the `dispensary-query` record and `g-open-query-intercepted` are gone. The dispenser is Mr Lim, the clinic's dispensary staff member. The tongue findings carry their source and a drawn picture. Path scores unchanged.
 - **0.2.0 (2026-11-12).** Audit revision (docs/AUDIT_2026-11-12.md). One active version 2, signed only after the query is answered (`g-version-refused`). The review follows the version dispensed: if version 2 kept 3 g of liquorice, a version 3 without it (`rx-v3-omit`, `dispense-v3`); continuing it is refused (`g-liquorice-kept-refused`); new item `r-no-liquorice-now`. The GP's reply and the review texts no longer claim version 2 has no liquorice. `reviewedAt` removed; dates in `extensions.tcmcraft.dates`.
 - **0.1.0 (2026-11-07).** First version: phase 2, case 7 (docs/PHASE2.md).
 

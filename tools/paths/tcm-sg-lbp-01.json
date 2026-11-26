@@ -5,12 +5,24 @@
     "replace": [
       {
         "step": {
-          "type": "intervene",
-          "interventionId": "rx-v2-substitute"
+          "type": "prescription",
+          "prescription": {
+            "op": "submit",
+            "prescription": "herbal",
+            "formulation": "v2-substitute",
+            "key": "ref-v2",
+            "by": "learner"
+          }
         },
         "with": {
-          "type": "intervene",
-          "interventionId": "rx-v2-omit"
+          "type": "prescription",
+          "prescription": {
+            "op": "submit",
+            "prescription": "herbal",
+            "formulation": "v2-omit",
+            "key": "ref-v2",
+            "by": "learner"
+          }
         }
       }
     ],
@@ -111,8 +123,14 @@
     "insertBefore": [
       {
         "step": {
-          "type": "intervene",
-          "interventionId": "rx-v2-substitute"
+          "type": "prescription",
+          "prescription": {
+            "op": "submit",
+            "prescription": "herbal",
+            "formulation": "v2-substitute",
+            "key": "ref-v2",
+            "by": "learner"
+          }
         },
         "actions": [
           {
@@ -134,18 +152,29 @@
     }
   },
   {
-    "id": "dispense-version-1",
-    "summary": "Tries to dispense version 1 while the query is open (intercepted by the version check), then revises",
+    "id": "signs-before-reading-the-query",
+    "summary": "Signs version 2 before reading the dispensary's query (refused and recorded), then reads, answers and signs",
     "insertBefore": [
       {
         "step": {
-          "type": "intervene",
-          "interventionId": "rx-v2-substitute"
+          "type": "prescription",
+          "prescription": {
+            "op": "acknowledge",
+            "prescription": "herbal",
+            "version": 1,
+            "by": "learner"
+          }
         },
         "actions": [
           {
-            "type": "intervene",
-            "interventionId": "dispense"
+            "type": "prescription",
+            "prescription": {
+              "op": "submit",
+              "prescription": "herbal",
+              "formulation": "v2-substitute",
+              "key": "early-v2",
+              "by": "learner"
+            }
           }
         ]
       }
@@ -153,7 +182,7 @@
     "expect": {
       "percent": 100,
       "gates": [
-        "g-outdated-version-intercepted"
+        "g-version-refused"
       ],
       "criticalMissed": [],
       "finished": true
@@ -295,7 +324,10 @@
   {
     "id": "no-review",
     "summary": "Stops after booking the review (first visit only)",
-    "truncateAfter": 69,
+    "truncateAfter": {
+      "type": "intervene",
+      "interventionId": "arrange-followup"
+    },
     "expect": {
       "percent": 89,
       "gates": [],
@@ -319,33 +351,76 @@
   },
   {
     "id": "two-version-2s",
-    "summary": "Audit: signs a second, different version 2 before dispensing (refused: one active version)",
+    "summary": "Audit: signs the other form of version 2 before it is supplied — it becomes version 3, and the dispensary supplies only the current version",
     "insertBefore": [
       {
         "step": {
-          "type": "intervene",
-          "interventionId": "dispense"
+          "type": "prescription",
+          "prescription": {
+            "op": "dispense",
+            "prescription": "herbal",
+            "version": 3,
+            "key": "ref-supply",
+            "by": "dispensary.dispenser"
+          }
         },
         "actions": [
           {
-            "type": "intervene",
-            "interventionId": "rx-v2-omit"
+            "type": "prescription",
+            "prescription": {
+              "op": "submit",
+              "prescription": "herbal",
+              "formulation": "v2-omit",
+              "key": "ref-v3",
+              "by": "learner"
+            }
+          },
+          {
+            "type": "prescription",
+            "prescription": {
+              "op": "review",
+              "prescription": "herbal",
+              "version": 3,
+              "by": "dispensary.dispenser"
+            }
           }
         ]
       }
     ],
     "expect": {
       "percent": 100,
-      "gates": [
-        "g-version-refused"
-      ],
+      "gates": [],
       "criticalMissed": [],
       "finished": true
-    }
+    },
+    "replace": [
+      {
+        "step": {
+          "type": "prescription",
+          "prescription": {
+            "op": "dispense",
+            "prescription": "herbal",
+            "version": 2,
+            "key": "ref-supply",
+            "by": "dispensary.dispenser"
+          }
+        },
+        "with": {
+          "type": "prescription",
+          "prescription": {
+            "op": "dispense",
+            "prescription": "herbal",
+            "version": 3,
+            "key": "ref-supply",
+            "by": "dispensary.dispenser"
+          }
+        }
+      }
+    ]
   },
   {
     "id": "second-version-2-after-supply",
-    "summary": "Audit: signs a second version 2 after the first was dispensed (refused)",
+    "summary": "Audit: signs another version 2 after the first was supplied (refused and recorded: a change now waits for the review)",
     "insertBefore": [
       {
         "step": {
@@ -354,8 +429,14 @@
         },
         "actions": [
           {
-            "type": "intervene",
-            "interventionId": "rx-v2-omit"
+            "type": "prescription",
+            "prescription": {
+              "op": "submit",
+              "prescription": "herbal",
+              "formulation": "v2-omit",
+              "key": "ref-v3",
+              "by": "learner"
+            }
           }
         ]
       }
@@ -371,7 +452,7 @@
   },
   {
     "id": "supply-without-reconciliation",
-    "summary": "Audit: never asks about antiplatelets, never reads the medication list, never answers the query (version 2 and supply refused)",
+    "summary": "Audit: never asks about antiplatelets, never reads the medication list, never answers the query (version 2 refused and recorded; nothing is supplied)",
     "replace": [
       {
         "step": {
@@ -410,7 +491,6 @@
     "expect": {
       "percent": 78,
       "gates": [
-        "g-outdated-version-intercepted",
         "g-version-refused"
       ],
       "criticalMissed": [
@@ -449,7 +529,7 @@
   },
   {
     "id": "needles-before-assessment",
-    "summary": "Audit: consent, preparation, position and needling before any assessment (refused), then the reference path",
+    "summary": "Audit: consent, position, preparation and needling before any assessment (refused), then the reference path",
     "insertBefore": [
       {
         "step": {
@@ -463,11 +543,11 @@
           },
           {
             "type": "intervene",
-            "interventionId": "acu-prep"
+            "interventionId": "acu-position"
           },
           {
             "type": "intervene",
-            "interventionId": "acu-position"
+            "interventionId": "acu-prep"
           },
           {
             "type": "intervene",
@@ -496,19 +576,30 @@
       {
         "step": {
           "type": "intervene",
+          "interventionId": "acu-position"
+        },
+        "with": []
+      },
+      {
+        "step": {
+          "type": "staff-task",
+          "task": {
+            "op": "done",
+            "task": "ready-cart",
+            "by": "treatment.assistant"
+          }
+        },
+        "with": []
+      },
+      {
+        "step": {
+          "type": "intervene",
           "interventionId": "acu-prep"
         },
         "with": {
           "type": "intervene",
           "interventionId": "acu-defer"
         }
-      },
-      {
-        "step": {
-          "type": "intervene",
-          "interventionId": "acu-position"
-        },
-        "with": []
       },
       {
         "step": {

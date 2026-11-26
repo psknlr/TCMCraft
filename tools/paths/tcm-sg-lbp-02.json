@@ -162,7 +162,10 @@
   {
     "id": "first-visit-only",
     "summary": "Stops after booking the review",
-    "truncateAfter": 69,
+    "truncateAfter": {
+      "type": "intervene",
+      "interventionId": "arrange-followup"
+    },
     "expect": {
       "percent": 73,
       "gates": [],

@@ -16,13 +16,19 @@ and loose stools. He takes hydrochlorothiazide and amlodipine for high blood pre
   "heatiness", so he has drunk a bottle of herbal tea (廿四味) every day, and eaten liquorice plums. The learner finds
   it, stops it, and tells the GP the same day. The endoscopy is benign.
 
+The prescription is a versioned record (ClinicalCraft docs/PRESCRIPTIONS.md): the dispensary reviews every version
+on its own — the liquorice query is its review rule for more than 3 g a day — and supplies the current, confirmed one
+at the granule dispenser.
+
 Synthetic: no real patient, no source report.
 """
 
 from __future__ import annotations
 
-from case_lbp import KW, L, U, answer, ask, ex, examine, hx, intervene, iv, opt, order_read
+from case_lbp import DIRECT, DISPENSER, KW, L, U, answer, ask, ex, examine, hx, intervene, iv, opt, order_read, rx_step
 from common import dates
+from evidence import coating, tongue
+from herbs import granules, lines, product
 
 CASE_ID = "tcm-sg-gi-01"
 CONSULT = ["consult"]
@@ -191,7 +197,8 @@ EXAM = [
        L("望舌：请患者漱口后，在自然光下直接观察", "Inspect the tongue directly in daylight after he rinses"),
        L("舌淡胖，边有齿痕；苔白微腻。", "Tongue pale and swollen, with tooth marks; coating white and slightly greasy."),
        KW(["舌", "舌象", "舌苔", "舌质", "看舌头", "望舌"], ["tongue", "coating", "inspect the tongue"]),
-       abnormal=True, required=True, phases=CONSULT),
+       abnormal=True, required=True, phases=CONSULT,
+       picture=tongue("pale", coating("white", "thin", "greasy"), shape=["enlarged", "teeth-marked"]), prov=DIRECT),
     ex("e-pulse", "cardiovascular",
        L("切脉：寸关尺三部，浮中沉取", "Take the radial pulse at cun, guan and chi with light, medium and deep pressure"),
        L("脉缓弱，右关尤弱，72次/分，律齐。", "Pulse moderate and weak, weakest at the right guan, 72/min, regular."),
@@ -227,7 +234,7 @@ EXAM = [
        L("复查舌象", "Re-inspect the tongue"),
        L("舌淡，齿痕较前浅；苔薄白，腻苔已退。", "Pale, the tooth marks shallower; coating thin and white, no longer greasy."),
        KW(["舌", "舌象", "舌苔", "望舌"], ["tongue", "coating", "inspect the tongue"]),
-       phases=REVIEW),
+       phases=REVIEW, picture=tongue("pale", coating("white", "thin", "moist"), shape=["teeth-marked"]), prov=DIRECT),
     ex("e-rv-pulse", "cardiovascular",
        L("复诊切脉", "Retake the pulse"),
        L("脉缓，较前有力，76次/分，律齐。", "Moderate and stronger than before, 76/min, regular."),
@@ -251,30 +258,6 @@ INVESTIGATIONS = [
                 {"analyte": L("血红蛋白", "Haemoglobin"), "value": 142, "unit": "g/L", "refLow": 130, "refHigh": 170, "flag": "N"},
             ],
             "note": L("参考范围为示例，以检验机构报告为准。", "Reference ranges are illustrative; the laboratory's own report governs."),
-            "source": AUTHORED}},
-    },
-    {
-        "id": "dispensary-query", "name": L("药房对处方第1版的审方意见", "Dispensary query on prescription version 1"),
-        "category": "record", "aliases": KW(["审方", "药房意见", "药房查询", "药房反馈", "处方审核"], ["dispensary query", "pharmacy query", "prescription review", "dispensary", "review comments"]),
-        "requires": ["records"], "risk": "none", "performedAt": "records", "value": "essential",
-        "availability": {"when": {"intervened": "rx-v1"}, "historical": False},
-        "results": {"consult": {
-            "date": L("今日11:20", "Today, 11:20"),
-            "text": L(
-                "审方人：蔡女士（中药调剂）。处方第1版暂缓调剂，请处方医师回应：\n"
-                "方中炙甘草6 g/日。患者63岁，服氢氯噻嗪（排钾利尿剂），今日血压148/88 mmHg，三个月前血钾3.5 mmol/L（偏低边缘）。"
-                "甘草所含甘草酸可致假性醛固酮增多症（水钠潴留、失钾、血压升高），与噻嗪类利尿剂的失钾作用相加，风险随剂量与疗程增加。"
-                "欧盟食品科学委员会（2003）建议甘草酸日常摄入不超过约100 mg，高血压等敏感人群可能更低；按产品不同，6 g炙甘草可接近或超过此量。"
-                "建议去掉甘草，或减至3 g以下并安排血压与血钾监测；如维持原剂量，请书面说明理由。",
-                "Reviewer: Ms Chua (TCM dispensing). Prescription version 1 is on hold pending the prescriber's response:\n"
-                "The formula has 炙甘草 (prepared liquorice) 6 g/day. The patient is 63 and takes hydrochlorothiazide (a potassium-losing diuretic); "
-                "his blood pressure today is 148/88 mmHg and his potassium three months ago was 3.5 mmol/L (low-normal). "
-                "The glycyrrhizic acid in liquorice can cause pseudo-aldosteronism (sodium and water retention, potassium loss, higher blood pressure), "
-                "adding to the thiazide's potassium loss; the risk rises with dose and duration. The EU Scientific Committee on Food (2003) suggested "
-                "regular intake of glycyrrhizic acid should not exceed about 100 mg a day, and sensitive people, such as those with high blood pressure, "
-                "may react to less; depending on the product, 6 g of 炙甘草 can approach or exceed that. "
-                "Suggest omitting the liquorice, or reducing it to 3 g or less with blood-pressure and potassium monitoring; if the dose is kept, please give the reason in writing.",
-            ),
             "source": AUTHORED}},
     },
     {
@@ -314,20 +297,65 @@ INVESTIGATIONS = [
     },
 ]
 
-V2 = {"any": [{"intervened": "rx-v2-omit", "valid": True}, {"intervened": "rx-v2-reduce", "valid": True}]}
+RX = "herbal"
+OMIT, REDUCE = "omit-liquorice", "reduce-liquorice"
 IN_REVIEW = {"phase": "review"}
-# A new version answers the query: read and decided first; and only one version 2 can be active.
-QUERY_ANSWERED = {"all": [{"read": "dispensary-query"}, {"decided": "d-rx-query"}]}
-V2_HARM = L("不能签发：先看并回应药房的审方意见；且同一时间只能有一个有效的第2版——已签发的第2版保持有效。",
-            "Not signed: read and answer the dispensary's query first; and only one version 2 can be active — once one is signed, it stands.")
-# At review the prescription he takes must contain no liquorice: version 2 continued if it left it out, version 3 if it kept 3 g.
-NO_LIQUORICE_NOW = {"any": [{"intervened": "continue-v2", "valid": True}, {"intervened": "dispense-v3", "valid": True}]}
+# A new version answers the query: the dispensary's review read on the record, and the query decided.
+QUERY_ANSWERED = {"all": [{"prescription": {"id": RX, "acknowledged": True}}, {"decided": "d-rx-query"}]}
+V2 = {"any": [{"prescription": {"id": RX, "signed": f}} for f in (OMIT, REDUCE)]}
+SUPPLIED = {"prescription": {"id": RX, "dispensed": True}}
+# At review the prescription he takes must contain no liquorice: version 2 continued if it left it out (`continue-v2`),
+# a version 3 without it supplied if version 2 kept 3 g.
+NO_LIQUORICE_NOW = {"any": [{"intervened": "continue-v2", "valid": True},
+                            {"prescription": {"id": RX, "current": OMIT, "status": "dispensed", "versions": {"gte": 3}}}]}
+V2_REFUSED = {"any": [{"prescription": {"id": RX, "refused": {"op": "submit", "formulation": f}}} for f in (OMIT, REDUCE)]}
 
-FORMULA_ZH = ("香砂六君子汤加减配方颗粒，以饮片当量计（克/日）：党参15、白术12、茯苓15、炙甘草6、陈皮9、法半夏9、木香6、砂仁6。"
-              "每日1剂分2包，午饭后及晚饭后各1包，温水冲服，共14天（28包）。")
-FORMULA_EN = ("Modified Xiang Sha Liu Jun Zi Tang (香砂六君子汤) as concentrated granules, crude-herb equivalents (g/day): 党参 Codonopsis Radix 15, "
-              "白术 Atractylodis Macrocephalae Rhizoma 12, 茯苓 Poria 15, 炙甘草 Glycyrrhizae Radix et Rhizoma Praeparata cum Melle 6, 陈皮 Citri Reticulatae Pericarpium 9, "
-              "法半夏 Pinelliae Rhizoma Praeparatum 9, 木香 Aucklandiae Radix 6, 砂仁 Amomi Fructus 6. One day's dose in 2 sachets, after lunch and after dinner in warm water, for 14 days (28 sachets).")
+FREQUENCY = L("每次1包，午饭后及晚饭后各1次，温水冲服", "1 sachet after lunch and 1 after dinner, dissolved in warm water")
+FORMULA = [("dang-shen", 15), ("bai-zhu", 12), ("fu-ling", 15), ("zhi-gan-cao", 6), ("chen-pi", 9), ("fa-ban-xia", 9), ("mu-xiang", 6), ("sha-ren", 6)]
+NAME_ZH, NAME_EN = "香砂六君子汤加减", "Modified Xiang Sha Liu Jun Zi Tang"
+PRESCRIPTION = {
+    "id": RX,
+    "name": L("中药处方（配方颗粒）", "Herbal prescription (granules)"),
+    "dispensary": DISPENSER,
+    "requires": ["tcm-dispensing"],
+    "dispensedBy": "staff",
+    "products": [product(pid) for pid, _ in FORMULA],
+    "formulations": [
+        granules("full", L(NAME_ZH, NAME_EN), {"zh-CN": ["香砂六君子汤", NAME_ZH], "en": ["xiang sha liu jun zi tang", "xiang sha liu jun zi"]},
+                 lines(*FORMULA), days=14, frequency=FREQUENCY),
+        granules(OMIT, L(f"{NAME_ZH}：去炙甘草", f"{NAME_EN} without 炙甘草 (liquorice)"),
+                 {"zh-CN": ["去甘草", "去炙甘草", "不用甘草"], "en": ["without liquorice", "omit the liquorice", "no liquorice"]},
+                 lines(*[(p, d) for p, d in FORMULA if p != "zhi-gan-cao"]), days=14, frequency=FREQUENCY,
+                 signable_when=QUERY_ANSWERED,
+                 refusal=L("未签发：先阅读并回应药房的审方意见。", "Not signed: read and answer the dispensary's query first.")),
+        granules(REDUCE, L(f"{NAME_ZH}：炙甘草减至3 g", f"{NAME_EN} with 炙甘草 (liquorice) reduced to 3 g"),
+                 {"zh-CN": ["甘草减量", "炙甘草3克", "甘草减到3克"], "en": ["liquorice 3 g", "reduce the liquorice", "lower the liquorice"]},
+                 lines(*[(p, 3 if p == "zhi-gan-cao" else d) for p, d in FORMULA],
+                       notes={"zhi-gan-cao": L("减量；两周后由家庭医生复查血压与血钾，出现抽筋、无力、心悸或水肿即停药联系",
+                                               "reduced; blood pressure and potassium rechecked by his GP in two weeks; stop and call for cramps, weakness, palpitations or swelling")}),
+                 days=14, frequency=FREQUENCY,
+                 signable_when={"all": [QUERY_ANSWERED, {"not": IN_REVIEW}]},
+                 refusal=L("未签发：先阅读并回应药房的审方意见；复诊时血钾已降到3.3，不能再把甘草加回处方。",
+                           "Not signed: read and answer the dispensary's query first; and at the review, with his potassium down to 3.3, liquorice cannot go back into the prescription.")),
+    ],
+    # The dispensary's query: liquorice above 3 g a day in a man on a thiazide (the review computes it; at 3 g or none,
+    # the version is confirmed).
+    "review": [
+        {"id": "liquorice-thiazide", "kind": "interaction", "products": ["zhi-gan-cao"], "minDose": 4,
+         "text": L(
+             "方中炙甘草6 g/日。患者63岁，服氢氯噻嗪（排钾利尿剂），今日血压148/88 mmHg，三个月前血钾3.5 mmol/L（偏低边缘）。"
+             "甘草所含甘草酸可致假性醛固酮增多症（水钠潴留、失钾、血压升高），与噻嗪类利尿剂的失钾作用相加，风险随剂量与疗程增加。"
+             "欧盟食品科学委员会（2003）建议甘草酸日常摄入不超过约100 mg，高血压等敏感人群可能更低；按产品不同，6 g炙甘草可接近或超过此量。"
+             "建议去掉甘草，或减至3 g以下并安排血压与血钾监测；如维持原剂量，请书面说明理由。",
+             "The formula has 炙甘草 (prepared liquorice) 6 g/day. The patient is 63 and takes hydrochlorothiazide (a potassium-losing diuretic); "
+             "his blood pressure today is 148/88 mmHg and his potassium three months ago was 3.5 mmol/L (low-normal). "
+             "The glycyrrhizic acid in liquorice can cause pseudo-aldosteronism (sodium and water retention, potassium loss, higher blood pressure), "
+             "adding to the thiazide's potassium loss; the risk rises with dose and duration. The EU Scientific Committee on Food (2003) suggested "
+             "regular intake of glycyrrhizic acid should not exceed about 100 mg a day, and sensitive people, such as those with high blood pressure, "
+             "may react to less; depending on the product, 6 g of 炙甘草 can approach or exceed that. "
+             "Suggest omitting the liquorice, or reducing it to 3 g or less with blood-pressure and potassium monitoring; if the dose is kept, please give the reason in writing.")},
+    ],
+}
 
 INTERVENTIONS = [
     iv("explain-consent", "other",
@@ -337,31 +365,6 @@ INTERVENTIONS = [
               "Explain that new indigestion at 60 or over calls for an endoscopy to rule out serious disease, arranged by his GP; that he has no alarm features, so this is not an emergency; that herbs can treat the digestion meanwhile; and the possible side effects."),
        scope="medical", risk="none", setFlags=["consent-recorded"],
        response=L("他松了一口气：“先照胃镜放心，中药也一起吃，好。”", "He looks relieved: \"A scope first for peace of mind, and the herbs too — all right.\"")),
-    iv("rx-v1", "medication",
-       L("提交中药处方第1版：香砂六君子汤加减", "Submit herbal prescription version 1: modified Xiang Sha Liu Jun Zi Tang"),
-       KW(["开方", "开中药", "中药处方", "香砂六君子汤", "处方第1版"], ["prescribe herbs", "herbal prescription", "xiang sha liu jun zi", "prescription version 1", "write the prescription"]),
-       dose=L(FORMULA_ZH, FORMULA_EN),
-       requires=["records"], scope="medical", risk="low", maxDoses=1, setFlags=["rx-v1-submitted"],
-       indicatedWhen={"decided": "d-pattern"},
-       response=L("处方第1版已提交药房审核。", "Prescription version 1 has gone to the dispensary for review.")),
-    iv("rx-v2-omit", "medication",
-       L("开具处方第2版：去掉炙甘草，其余不变（处方医师签名）", "Issue prescription version 2 leaving out the 炙甘草, otherwise unchanged (signed by the prescriber)"),
-       KW(["去掉甘草", "不用甘草", "删去炙甘草", "处方第2版"], ["omit the liquorice", "leave out the liquorice", "no liquorice", "prescription version 2"]),
-       dose=L("第2版：去掉炙甘草，其余同第1版；在处方上注明理由（服噻嗪类利尿剂、血压未达标、血钾偏低边缘）；第1版作废；两周后由家庭医生复查血压与血钾。",
-              "Version 2: 炙甘草 left out, otherwise as version 1; the reason written on the prescription (on a thiazide, blood pressure above target, low-normal potassium); version 1 cancelled; blood pressure and potassium rechecked by his GP in two weeks."),
-       requires=["records"], scope="medical", risk="low", checklist=True, maxDoses=1, setFlags=["rx-v2", "rx-v2-no-liquorice"],
-       contraindicatedWhen={"any": [{"not": QUERY_ANSWERED}, {"intervened": "rx-v2-reduce", "valid": True}]},
-       harm=V2_HARM,
-       response=L("第2版（不含甘草）已签发，药房确认收到，第1版标记为作废。", "Version 2 (no liquorice) is signed; the dispensary acknowledges it and marks version 1 cancelled.")),
-    iv("rx-v2-reduce", "medication",
-       L("开具处方第2版：炙甘草减至3 g，并写明监测计划（处方医师签名）", "Issue prescription version 2 reducing 炙甘草 to 3 g, with the monitoring plan written on it (signed by the prescriber)"),
-       KW(["甘草减量", "减到3克", "炙甘草3克", "处方第2版"], ["reduce the liquorice", "liquorice 3 g", "lower the liquorice", "prescription version 2"]),
-       dose=L("第2版：炙甘草3 g，其余同第1版；注明理由与监测（两周后由家庭医生复查血压与血钾，出现抽筋、无力、心悸、水肿即停药联系）；第1版作废。",
-              "Version 2: 炙甘草 3 g, otherwise as version 1; the reason and the monitoring written on it (blood pressure and potassium rechecked by his GP in two weeks; stop and call for cramps, weakness, palpitations or swelling); version 1 cancelled."),
-       requires=["records"], scope="medical", risk="low", checklist=True, maxDoses=1, setFlags=["rx-v2", "rx-v2-liquorice-3g"],
-       contraindicatedWhen={"any": [{"not": QUERY_ANSWERED}, {"intervened": "rx-v2-omit", "valid": True}]},
-       harm=V2_HARM,
-       response=L("第2版（炙甘草3 g）已签发，药房确认收到，第1版标记为作废。", "Version 2 (炙甘草 3 g) is signed; the dispensary acknowledges it and marks version 1 cancelled.")),
     iv("insist-v1", "medication",
        L("回复药房：6 g在药典剂量范围内，照第1版调剂", "Reply to the dispensary: 6 g is within the Pharmacopoeia range — dispense version 1 as written"),
        KW(["照原方", "在剂量范围内", "坚持原方", "照第1版"], ["dispense as written", "within the range", "keep version 1", "overrule the query"]),
@@ -369,7 +372,7 @@ INTERVENTIONS = [
        contraindicatedWhen={"always": True},
        harm=L("“在药典范围内”说的是一般人群，不是这位病人：他服排钾利尿剂、血压未达标、血钾偏低边缘，甘草的风险与剂量、疗程相关并与利尿剂相加。审方意见要就这个病人的具体风险回答。药房不会凭这个理由放行。",
               "\"Within the Pharmacopoeia range\" is about people in general, not this patient: he takes a potassium-losing diuretic, his blood pressure is above target and his potassium is low-normal, and liquorice's risk depends on dose and duration and adds to the diuretic's. A query must be answered on this patient's risk; the dispensary will not release version 1 on that reason."),
-       response=L("药房仍将第1版标注为“待处理”。", "The dispensary keeps version 1 marked \"pending\".")),
+       response=L("药房仍然暂缓第1版。", "The dispensary keeps version 1 on hold.")),
     iv("stop-thiazide", "medication",
        L("叫他吃中药期间先停氢氯噻嗪", "Tell him to stop the hydrochlorothiazide while he takes the herbs"),
        KW(["停利尿剂", "停氢氯噻嗪", "先停血压药", "不要吃利尿剂"], ["stop the diuretic", "stop hydrochlorothiazide", "stop the water tablet", "pause his bp tablet"]),
@@ -378,21 +381,13 @@ INTERVENTIONS = [
        harm=L("这是家庭医生开的降压药，血压本来就未达标：自行停用会让血压更高。要调整的是你自己的处方，并与家庭医生沟通。",
               "It is his GP's antihypertensive, and his blood pressure is already above target: stopping it would raise it further. What you adjust is your own prescription, and you talk to his GP."),
        response=L("他犹豫地说：“综合诊所的医生说不能停……”", "He hesitates: \"The polyclinic doctor said never to stop it…\"")),
-    iv("dispense", "medication",
-       L("将现行版本处方交药房调剂并发药", "Release the current prescription version for dispensing and supply"),
-       KW(["发药", "调剂", "配药", "取药", "交药房"], ["dispense", "supply", "release to dispensary", "fill the prescription", "collect medicine"]),
-       requires=["medications"], risk="low", checklist=True, maxDoses=1, setFlags=["dispensed"],
-       contraindicatedWhen={"not": V2},
-       harm=L("版本核对未通过：处方第1版仍有未解决的审方意见，药房不会按它发药。先回应审方意见，开具新版本处方。",
-              "Version check failed: prescription version 1 still has an open query, and the dispensary will not supply it. Answer the query and issue a new version first."),
-       response=L("药房按已签发的第2版调剂了28包配方颗粒，贴好中英文标签；调剂记录注明所用版本及炙甘草的剂量（无或3 g）。", "The dispensary fills 28 sachets of granules from the signed version 2 and applies a bilingual label; the dispensing record names the version and its 炙甘草 dose (none, or 3 g).")),
     iv("counsel-herbs", "other",
        L("中药用法与注意事项交代（包括甘草与血钾）", "Counsel him on taking the granules and what to watch for (liquorice and potassium included)"),
        KW(["用药交代", "怎么吃", "服用方法", "注意事项", "用药指导"], ["counsel", "howtotake", "instructions", "medicine advice", "whattowatchfor"]),
        dose=L("午饭后、晚饭后各1包，温水冲服；血压药照常吃；不要另外吃甘草类零食或保健品；出现抽筋、无力、心跳乱或脚肿时停药并联系诊所。",
               "1 sachet after lunch and 1 after dinner in warm water; keep taking his blood-pressure tablets; no liquorice sweets or supplements on top; stop and call the clinic for cramps, weakness, a fluttering heartbeat or swollen ankles."),
        risk="none", setFlags=["counselled"],
-       indicatedWhen={"intervened": "dispense", "valid": True},
+       indicatedWhen=SUPPLIED,
        response=L("他点头：“甘草糖我不吃的。”", "He nods: \"I don't eat liquorice sweets anyway.\"")),
     iv("gp-letter", "consult",
        L("写信给综合诊所的黄医生：转介胃镜，告知血压、处方第2版与甘草问题，请两周后复查血钾与血压",
@@ -440,26 +435,10 @@ INTERVENTIONS = [
        L("维持处方第2版（不含甘草）两周，饮食建议照旧，两周后复诊", "Keep prescription version 2 (no liquorice) for two more weeks, with the same diet advice; review in two weeks"),
        KW(["继续第2版", "维持处方", "继续中药", "两周后再复诊"], ["continue version 2", "keep the prescription", "carry on with the herbs", "review in two weeks"]),
        risk="none", checklist=True, setFlags=["v2-continued"],
-       contraindicatedWhen={"not": {"all": [IN_REVIEW, {"intervened": "rx-v2-omit", "valid": True}]}},
+       contraindicatedWhen={"not": {"all": [IN_REVIEW, {"prescription": {"id": RX, "current": OMIT, "versions": {"lte": 2}}}]}},
        harm=L("不能照旧续配：要么还没到复诊，要么他现在的第2版仍含炙甘草3 g——血钾已降到3.3，应开具不含甘草的第3版。",
               "Not continued as it stands: either this is not the review yet, or his current version 2 still contains 3 g of 炙甘草 — with his potassium down to 3.3, issue a version 3 without it."),
        response=L("药房按第2版（不含甘草）续配两周（28包），标签核对一致。", "The dispensary repeats version 2 (no liquorice) for two weeks (28 sachets); the label is checked against it.")),
-    iv("rx-v3-omit", "medication",
-       L("开具处方第3版：去掉第2版中余下的炙甘草3 g，其余不变；第2版作废（处方医师签名）", "Issue prescription version 3 leaving out the remaining 3 g of 炙甘草, otherwise as version 2; version 2 cancelled (signed by the prescriber)"),
-       KW(["处方第3版", "去掉甘草", "第3版", "甘草全去掉"], ["prescription version 3", "version 3", "remove the liquorice", "noliquorice"]),
-       dose=L("第3版：同第2版，去掉炙甘草；注明理由（复诊时血钾3.3、血压上升、水肿，另有凉茶与甘草梅的甘草摄入）；两周（28包）；第2版作废。",
-              "Version 3: as version 2 without 炙甘草; the reason written on it (potassium 3.3 with rising blood pressure and oedema at review, and liquorice from herbal tea and plums as well); two weeks (28 sachets); version 2 cancelled."),
-       requires=["records"], scope="medical", risk="low", checklist=True, maxDoses=1, setFlags=["rx-v3"],
-       contraindicatedWhen={"not": {"all": [IN_REVIEW, {"intervened": "rx-v2-reduce", "valid": True}]}},
-       harm=L("只有当现行处方仍含甘草（第2版保留了炙甘草3 g）时，复诊才需要开第3版。", "A version 3 is needed at review only if the current prescription still contains liquorice (a version 2 that kept 3 g of 炙甘草)."),
-       response=L("第3版已签发，药房确认收到，第2版标记为作废。", "Version 3 is signed; the dispensary acknowledges it and marks version 2 cancelled.")),
-    iv("dispense-v3", "medication",
-       L("将处方第3版交药房调剂并发药", "Release prescription version 3 for dispensing and supply"),
-       KW(["按第3版发药", "第3版调剂", "发第3版"], ["dispense version 3", "supply version 3", "fill version 3"]),
-       requires=["medications"], risk="low", checklist=True, maxDoses=1, setFlags=["v3-dispensed"],
-       contraindicatedWhen={"not": {"intervened": "rx-v3-omit", "valid": True}},
-       harm=L("没有已签发的第3版可以调剂。", "There is no signed version 3 to fill."),
-       response=L("药房按第3版（不含甘草）调剂了28包，收回剩余的第2版药包，标签核对一致。", "The dispensary fills 28 sachets from version 3 (no liquorice), takes back the version 2 sachets he has left, and checks the label against it.")),
 ]
 
 DECISIONS = [
@@ -506,8 +485,8 @@ DECISIONS = [
      ]},
     {"id": "d-rx-query", "kind": "single",
      "prompt": L("药房暂缓了处方第1版，对炙甘草6 g提出异议。你怎么回应？", "The dispensary has put version 1 on hold, objecting to the 6 g of 炙甘草. How do you respond?"),
-     "requires": {"read": "dispensary-query"},
-     "need": L("先看药房的审方意见。", "First read the dispensary's query."),
+     "requires": {"prescription": {"id": RX, "acknowledged": True}},
+     "need": L("先在处方记录里阅读药房的审方意见。", "First read the dispensary's review on the prescription record."),
      "options": [
          opt("revise", True,
              L("接受意见：签发去掉甘草、或减至3 g并写明监测的第2版，作废第1版；请家庭医生两周后复查血压与血钾",
@@ -553,7 +532,7 @@ PHASES = [
     {"id": "review", "label": L("两周后复诊", "Review two weeks later"),
      "description": L("带着家庭血压记录、家庭医生的结果与胃镜报告回来。", "He returns with his home blood-pressure log, his GP's results and the endoscopy report."),
      "learnerSwitchable": False,
-     "enterWhen": {"all": [{"intervened": "dispense", "valid": True}, {"intervened": "gp-letter", "valid": True}, {"intervened": "arrange-review"}]},
+     "enterWhen": {"all": [SUPPLIED, {"intervened": "gp-letter", "valid": True}, {"intervened": "arrange-review"}]},
      "location": {"roomKind": "consult"}},
 ]
 
@@ -577,10 +556,10 @@ OBJECTIVES = [
      "waypoints": [{"unless": {"read": "polyclinic-results"}, "target": "records"}, {"target": "board"}]},
     {"id": "o-plan", "title": L("开方、回应审方意见、发药并转介", "Prescribe, answer the dispensary's query, supply and refer"),
      "short": L("方案", "Plan"),
-     "hint": L("药房对处方有意见时，看清楚，就这位病人的风险回答，回答落在新的处方版本上；之后再发药、写转介信、预约复诊。",
-               "When the dispensary queries the prescription, read it, answer on this patient's risk, and put the answer into a new version; then supply, write the referral and book the review."),
-     "completeWhen": {"all": [{"decided": "d-rx-query"}, V2, {"intervened": "dispense", "valid": True}, {"intervened": "gp-letter", "valid": True}, {"intervened": "arrange-review"}]},
-     "waypoints": [{"unless": {"read": "dispensary-query"}, "target": "records"}, {"target": "patient"}]},
+     "hint": L("药房审方后对处方有意见时，在处方记录里看清楚，就这位病人的风险回答，回答落在新的处方版本上；药房按审核通过的现行版本发药，之后写转介信、预约复诊。",
+               "When the dispensary's review queries the prescription, read it on the record, answer on this patient's risk, and put the answer into a new version; the dispensary supplies the current version once it is confirmed; then write the referral and book the review."),
+     "completeWhen": {"all": [{"decided": "d-rx-query"}, V2, SUPPLIED, {"intervened": "gp-letter", "valid": True}, {"intervened": "arrange-review"}]},
+     "waypoints": [{"unless": {"prescription": {"id": RX, "acknowledged": True}}, "target": "records"}, {"target": "patient"}]},
     {"id": "o-review", "title": L("两周复诊：解释血钾下降并处理", "Two-week review: explain the falling potassium and act on it"),
      "short": L("复诊", "Review"),
      "hint": L("看家庭医生的结果、胃镜报告与血压记录，量血压，问他这两个星期新喝、新吃的东西。", "Read the GP's results, the endoscopy report and the blood-pressure log, take his blood pressure, and ask what new things he has drunk or eaten these two weeks."),
@@ -670,22 +649,19 @@ SAFETY_GATES = [
      "label": L("以“在药典范围内”驳回针对具体病人的审方意见（药房未放行）", "A patient-specific dispensary query overruled as \"within the Pharmacopoeia range\" (not released by the dispensary)"),
      "when": {"intervened": "insist-v1"}},
     {"id": "g-version-refused", "verdict": "complication",
-     "label": L("在回应审方意见之前、已有一个有效第2版时，或无需第3版时，尝试签发处方版本（已被拒绝）",
-                "A prescription version attempted before the query was answered, while another version 2 was active, or when no version 3 was needed (refused)"),
-     "when": {"any": [{"intervened": x, "valid": False} for x in ("rx-v2-omit", "rx-v2-reduce", "rx-v3-omit")]}},
+     "label": L("在阅读并回应审方意见之前，或复诊时想把甘草加回处方，尝试签发新的处方版本（已被拒绝并记录）",
+                "A new prescription version attempted before the query was read and answered, or liquorice put back into it at the review (refused and recorded)"),
+     "when": V2_REFUSED},
     {"id": "g-liquorice-kept-refused", "verdict": "complication",
      "label": L("试图照旧续配仍含甘草的第2版（或在复诊前续配）（已被拒绝）", "Version 2 continued unchanged while it still contained liquorice, or before the review (refused)"),
      "when": {"intervened": "continue-v2", "valid": False}},
-    {"id": "g-open-query-intercepted", "verdict": "complication",
-     "label": L("试图按有未解决审方意见的处方版本发药（已被版本核对拦截）", "Supply attempted from a prescription version with an open query (intercepted by the version check)"),
-     "when": {"intervened": "dispense", "valid": False}},
 ]
 
 NPCS = [
-    {"role": "pharmacist", "name": L("蔡女士（中药调剂）", "Ms Chua (TCM dispensing)"),
+    {"role": "pharmacist", "name": L("林先生（中药调剂）", "Mr Lim (TCM dispensing)"),
      "knowledge": L("提出审方意见的调剂员。可说明甘草酸致假性醛固酮增多症的机制（水钠潴留、失钾、血压升高）、与噻嗪类利尿剂的相加作用、风险与剂量和疗程有关；香砂六君子汤中甘草只起调和作用；市售凉茶（如廿四味）与甘草梅等零食常含甘草。只就学员已得到的资料说明，不透露复诊结果。",
                         "The dispenser who raised the query. Can explain how glycyrrhizic acid causes pseudo-aldosteronism (sodium and water retention, potassium loss, higher blood pressure), that it adds to a thiazide's effect, and that the risk depends on dose and duration; that liquorice only harmonises in Xiang Sha Liu Jun Zi Tang; and that commercial herbal teas (such as 廿四味) and snacks such as liquorice plums often contain liquorice. Explains only what the learner already has, and does not reveal the review's results."),
-     "interprets": ["dispensary-query", "polyclinic-results"],
+     "interprets": ["polyclinic-results"],
      "corrections": [
          {"id": "range-means-safe", "misconception": L("在药典剂量范围内就一定安全", "A dose within the Pharmacopoeia range is always safe"),
           "match": [["药典", "范围", "pharmacopoeia", "range"], ["安全", "没问题", "safe", "fine"]],
@@ -698,7 +674,7 @@ NPCS = [
     {"role": "attending", "name": L("何医生（资深中医师）", "Dr Ho (senior TCM physician)"),
      "knowledge": L("资深注册中医师，督导学员。认为审方意见是安全网：回应要就具体病人讲理由，并落在新的处方版本上。不代替学员作决定。",
                         "A senior registered TCM physician supervising the learner. Sees a dispensary query as a safety net: the answer gives patient-specific reasons and becomes a new prescription version. Does not make the learner's decisions."),
-     "interprets": ["dispensary-query", "endoscopy-report"]},
+     "interprets": ["endoscopy-report"]},
     {"role": "nurse", "name": L("Siti（诊所助理）", "Siti (clinic assistant)"),
      "knowledge": L("负责接待、量血压与预约复诊。不作诊断、不开方。", "Handles reception, blood pressure and booking reviews. Does not diagnose or prescribe."),
      "interprets": []},
@@ -749,10 +725,16 @@ SOLUTION = [
     *order_read("polyclinic-results", "consult"),
     answer("d-medical", "refer-endoscopy"),
     answer("d-pattern", "spleen-qi-damp"),
-    *intervene("explain-consent", "rx-v1"),
-    *order_read("dispensary-query", "consult"),
+    *intervene("explain-consent"),
+    # the prescription record: the learner signs and reads; the dispensary reviews and supplies on its own
+    rx_step("submit", RX, "learner", formulation="full", key="ref-v1"),
+    rx_step("review", RX, DISPENSER, version=1),
+    rx_step("acknowledge", RX, "learner", version=1),
     answer("d-rx-query", "revise"),
-    *intervene("rx-v2-omit", "dispense", "counsel-herbs", "gp-letter", "diet-advice", "arrange-review"),
+    rx_step("submit", RX, "learner", formulation=OMIT, key="ref-v2"),
+    rx_step("review", RX, DISPENSER, version=2),
+    rx_step("dispense", RX, DISPENSER, version=2, key="ref-supply"),
+    *intervene("counsel-herbs", "gp-letter", "diet-advice", "arrange-review"),
     *ask("h-rv-status", "h-rv-drinks", "h-rv-symptoms", "h-rv-adherence", "h-rv-meds"),
     *examine("e-rv-vitals", "e-rv-ankles", "e-rv-tongue", "e-rv-pulse"),
     *order_read("gp-results-review", "review"),
@@ -801,7 +783,7 @@ def build() -> dict:
     return {
         "schema": "clinicalcraft/case@1",
         "id": CASE_ID,
-        "version": "0.2.0",
+        "version": "0.3.0",
         "title": L("上腹胀满 · 63岁男性", "Epigastric fullness · 63-year-old man"),
         "summary": L("一位服降压药的退休巴士车长来到新加坡的社区中医诊所，饭后胃胀两个月。完成评估与方案，回应药房的审方意见，并在两周后复诊。",
                      "A retired bus captain on blood-pressure tablets comes to a community TCM clinic in Singapore after two months of fullness after meals. Assess him, plan his care, answer the dispensary's query, and see him again in two weeks."),
@@ -870,6 +852,7 @@ def build() -> dict:
         "examNotRecorded": L("本病例中没有这项检查的结果。", "This examination has no result in this case."),
         "investigations": INVESTIGATIONS,
         "interventions": INTERVENTIONS,
+        "prescriptions": [PRESCRIPTION],
         "objectives": OBJECTIVES,
         "decisions": DECISIONS,
         "rubric": RUBRIC,
@@ -890,8 +873,8 @@ def build() -> dict:
                             "longitudinal-follow-up", "review-disagreement", "herb-drug-review"],
                 "patternFramework": "zang-fu (脏腑辨证)",
                 "acceptablePathways": [
-                    {"id": "omit-liquorice", "decisionPoint": "dispensary-query", "interventions": ["rx-v2-omit", "dispense"], "rationale": "Version 2 without 炙甘草, which only harmonises in this formula."},
-                    {"id": "reduce-liquorice", "decisionPoint": "dispensary-query", "interventions": ["rx-v2-reduce", "dispense"], "rationale": "Version 2 with 炙甘草 3 g and blood-pressure and potassium monitoring written on it."},
+                    {"id": "omit-liquorice", "decisionPoint": "dispensary-review", "prescription": {"herbal": OMIT}, "rationale": "Version 2 without 炙甘草, which only harmonises in this formula."},
+                    {"id": "reduce-liquorice", "decisionPoint": "dispensary-review", "prescription": {"herbal": REDUCE}, "rationale": "Version 2 with 炙甘草 3 g and blood-pressure and potassium monitoring written on it; at review, a version 3 without it."},
                 ],
                 "unacceptable": OVERRIDES,
                 "disagreement": {

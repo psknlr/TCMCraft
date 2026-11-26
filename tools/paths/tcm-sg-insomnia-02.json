@@ -263,7 +263,10 @@
   {
     "id": "first-visit-only",
     "summary": "Stops after booking the review",
-    "truncateAfter": 51,
+    "truncateAfter": {
+      "type": "intervene",
+      "interventionId": "arrange-review"
+    },
     "expect": {
       "percent": 62,
       "gates": [],

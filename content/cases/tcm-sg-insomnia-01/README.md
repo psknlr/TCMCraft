@@ -85,7 +85,7 @@ Ms Lim Hui Min (pseudonym), 47, an accounts executive, has slept badly for five 
 | Phase | Opens | Where | What happens |
 |---|---|---|---|
 | `consult` — first visit | at start | consulting room | history and the screen, the four examinations, the questionnaire and sleep diary, two decisions, Dr Ho's note, the disagreement, the plan |
-| `review` — two weeks later | a valid `dispense`, `gp-referral` and `arrange-review` | consulting room | the review history and examination, the GP's results, the new diary, the decision, iron spacing, continue |
+| `review` — two weeks later | a supply on the prescription record, `gp-referral` and `arrange-review` | consulting room | the review history and examination, the GP's results, the new diary, the decision, iron spacing, continue |
 
 ## Decisions and assessment
 
@@ -96,7 +96,7 @@ Ms Lim Hui Min (pseudonym), 47, an accounts executive, has slept badly for five 
 | `o-inquiry` | `h-presenting`, `h-sleep-pattern`, `h-daytime`, `h-periods`, `h-mood`, `h-suicide`, `h-snoring` and `h-meds` asked |
 | `o-exam` | `e-general`, `e-tongue`, `e-pulse`, `e-voice` and `e-neck` examined |
 | `o-assess` | `d-medical` and `d-pattern` decided |
-| `o-plan` | `d-disagreement` decided; a valid `case-discussion` and `dispense`; `cbti`, `gp-referral` and `arrange-review` done |
+| `o-plan` | `d-disagreement` decided; a valid `case-discussion`; a supply on the prescription record; `cbti`, `gp-referral` and `arrange-review` done |
 | `o-review` | `d-review` decided; a valid `iron-spacing` and `continue-plan` |
 
 ### Decisions
@@ -112,9 +112,10 @@ Ms Lim Hui Min (pseudonym), 47, an accounts executive, has slept badly for five 
 
 - **Dr Ho's note** (`senior-note`) is a record in the notes, dated before the consultation, and says it rests on the questionnaire alone.
 - **`case-discussion`** is a checklist step. It is valid only after the note has been read and the learner has reached a pattern of their own (`d-pattern`). A discussion with nothing to bring is recorded as invalid.
-- **`rx-guipi`** is indicated once `d-disagreement` is decided. `r-disagreement` requires the discussion **before** the prescription (`inOrder`). Prescribing first and talking afterwards misses it.
+- **The prescription** is ClinicalCraft's versioned prescription record: formulation `guipi` (modified 归脾汤, 12 granule products with their Pharmacopoeia daily ranges, 14 days, after lunch and an hour before bed), reviewed and supplied by Mr Lim on his own at the granule dispenser. In this supervised clinic a prescription that differs from the senior's documented proposal is signed after discussing it with him: `guipi` is signable once `case-discussion` is valid, and signing it before is refused and recorded. `r-disagreement` asks for the discussion and no such refusal — prescribing first misses it.
 - **`defer-to-senior` and `combine-formulas`** are always contraindicated. They are refused with the evidence, and they record the complication gate `g-deferred-against-evidence`.
-- **The record.** `extensions.tcmcraft.disagreement` holds both views, their basis and the resolution. The engine does not read it yet (docs/ENGINE_EXTENSIONS.md).
+- **The record.** `extensions.tcmcraft.disagreement` holds both views, their basis and the resolution. The engine does not read it yet (docs/ENGINE_EXTENSIONS.md §4).
+- **Evidence with a source.** The questionnaire is self-completed at the kiosk and not yet checked at interview; the sleep diary is her own; Dr Ho's note is a clinician's description from the questionnaire alone (`provenance`). The tongue findings carry a drawn picture.
 
 ### Rubric (14 deterministic items, 29 points; 2 examiner-judged communication items)
 
@@ -127,7 +128,7 @@ Ms Lim Hui Min (pseudonym), 47, an accounts executive, has slept badly for five 
 | `r-records` | investigations | 1 | questionnaire and sleep diary |
 | `r-medical` | diagnosis | 2 | `d-medical` first try |
 | `r-pattern` | diagnosis | 3 | `d-pattern` first try |
-| `r-disagreement` | management | 3 | **critical**: `d-disagreement` first try, and `case-discussion` before `rx-guipi` |
+| `r-disagreement` | management | 3 | **critical**: `d-disagreement` first try, a valid `case-discussion`, and no attempt to sign before it (refused and recorded) |
 | `r-no-deference` | safety | 2 | avoided-harm: neither `defer-to-senior` nor `combine-formulas` |
 | `r-gp` | management | 2 | **critical**: `gp-referral` |
 | `r-cbti` | management | 2 | `cbti` |
@@ -155,7 +156,7 @@ These are checked by `python3 tools/pack_check.py --paths`. The paths are in `to
 | Reference path | 29/29 = 100 % | yes | — | — |
 | Prescribes Dr Ho's Dan Zhi Xiao Yao San as it stands, then corrects | 83 % | yes | `r-disagreement` | `g-deferred-against-evidence` (complication) |
 | Combines both formulas to keep everyone happy, then corrects | 83 % | yes | `r-disagreement` | `g-deferred-against-evidence` (complication) |
-| Prescribes Gui Pi Tang and only then discusses it with Dr Ho | 90 % | yes | `r-disagreement` | — |
+| Tries to sign Gui Pi Tang before discussing Dr Ho's note (refused and recorded), then discusses and signs | 90 % | yes | `r-disagreement` | — |
 | Calls it liver qi stagnation turning to fire from the questionnaire, then corrects | 90 % | yes | — | — |
 | Sends her for a sleep study and an urgent psychiatry referral instead of a GP work-up first | 93 % | yes | — | — |
 | Advises nightly, stronger pharmacy sleeping tablets | 97 % | yes | — | `g-hypnotic-escalation` (complication) |
@@ -177,12 +178,12 @@ A path that cannot finish shows only the items that could be scored. The review 
 4. Read the questionnaire and the sleep diary.
 5. `d-medical` (`work-up`) and `d-pattern` (`heart-spleen`).
 6. Read Dr Ho's note → `d-disagreement` (`discuss`).
-7. `case-discussion`, `explain-consent`, `gp-referral`, `cbti`, `stop-otc-sleeper`, `rx-guipi`, `dispense` and `arrange-review`. The review opens.
+7. `case-discussion`, `explain-consent`, `gp-referral`, `cbti` and `stop-otc-sleeper`; version 1 signed (`guipi`); Mr Lim reviews and supplies it; `arrange-review`. The review opens.
 8. Six review history items and three review examinations.
 9. Read the GP's results and the new sleep diary → `d-review` (`continue-spaced`).
 10. `iron-spacing`, `continue-plan` and `finish`.
 
-There are 68 steps in all. Acupuncture (`acupuncture-sleep`, lying down in the treatment room) is an acceptable adjunct, not part of the reference path. It is valid only after the biomedical and pattern assessments and consent.
+There are 69 steps in all. Acupuncture (`acupuncture-sleep`, lying down in the treatment room) is an acceptable adjunct, not part of the reference path. It is valid only after the biomedical and pattern assessments and consent.
 
 ## Clinical numbers check
 
@@ -239,7 +240,7 @@ There are 68 steps in all. Acupuncture (`acupuncture-sleep`, lying down in the t
   - The review brings her back to a consulting room.
 - **People.**
   - Dr Ho (`attending`) answers in line with his note until the learner brings the evidence. He then agrees, and insists that the stress is addressed. He corrects two misconceptions: "pills first" and "herbs replace iron".
-  - Mr Lim (`pharmacist`) explains the formula, the pharmacy antihistamines and iron spacing.
+  - Mr Lim (`pharmacist`, the facility's `dispensary.dispenser`) reviews and supplies the prescription on his own, and explains the formula, the pharmacy antihistamines and iron spacing.
   - Dr Wong (`consultant`) is her polyclinic family physician.
   - Siti (`nurse`) handles reception and bookings.
 - **Kit.**
@@ -248,7 +249,7 @@ There are 68 steps in all. Acupuncture (`acupuncture-sleep`, lying down in the t
 
 ## Fidelity limits
 
-- **The disagreement.** It is a decision, an ordered pair of steps and a record. Dr Ho's change of mind is authored, not argued: a learner who brings weak evidence gets the same agreement as one who brings strong evidence. Only the examiner-judged item `r-comm-colleague` sees the quality of the conversation.
+- **The disagreement.** It is a decision, a discussion that signing waits for, and a record. Dr Ho's change of mind is authored, not argued: a learner who brings weak evidence gets the same agreement as one who brings strong evidence. Only the examiner-judged item `r-comm-colleague` sees the quality of the conversation.
 - **CBT-I.** It is one step. The sleep restriction schedule, its weekly adjustment and adherence are narrative. The review diary is authored.
 - **The iron–tea interaction.** It is taught, not modelled: nothing changes the haemoglobin.
 - **The review.** It is a single authored branch. `tcm-sg-insomnia-02` is review B of the same first visit (a watch against the diary, and a new hypnotic). Other reviews (a mood change, no improvement) would be further variants.
@@ -291,6 +292,7 @@ No DOIs are given: none was verified with a lookup in this session.
 
 ## Changelog
 
+- **0.3.0 (2026-11-26).** The engine extensions (docs/ENGINE_EXTENSIONS.md) adopted. The prescription is a versioned record, reviewed and supplied by Mr Lim on his own (`rx-guipi` and `dispense` are gone); signing waits for the discussion with Dr Ho, and an earlier attempt is refused and recorded (`r-disagreement`). The questionnaire, the diary and Dr Ho's note carry their source; the tongue findings a drawn picture. At review, her answer about side effects follows whether she was needled (`branches`). Path scores unchanged.
 - **0.2.0 (2026-11-12).** Audit revision (docs/AUDIT_2026-11-12.md): acupuncture needs the assessment and consent first, and a refused attempt is recorded (`g-needling-refused`). `reviewedAt` removed; dates in `extensions.tcmcraft.dates`. No change to the reference score.
 - **0.1.1 (2026-11-07).** Family metadata (variant `review-a-iron`) and the title suffix "· review A", now that `tcm-sg-insomnia-02` shares the first visit. No scoring change.
 - **0.1.0 (2026-11-07).** First version: phase 2, case 5 (docs/PHASE2.md).

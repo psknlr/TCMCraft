@@ -14,13 +14,19 @@ She also has heavy periods, pallor and palpitations when she lies awake.
 - Two weeks later: the GP found iron-deficiency anaemia and started oral iron. She takes it with her breakfast tea and
   the granules. The herbs do not replace the iron; iron is taken apart from tea and the granules.
 
+The prescription is a versioned record (ClinicalCraft docs/PRESCRIPTIONS.md): the dispensary reviews it on its own
+and supplies it at the granule dispenser. In this supervised clinic a prescription that differs from the senior's
+documented proposal is signed after discussing it with him: signing first is refused and recorded.
+
 Synthetic: no real patient, no source report.
 """
 
 from __future__ import annotations
 
-from case_lbp import KW, L, U, answer, ask, ex, examine, hx, intervene, iv, opt, order_read
+from case_lbp import DIRECT, DISPENSER, KW, L, U, answer, ask, ex, examine, hx, intervene, iv, opt, order_read, rx_step
 from common import dates
+from evidence import coating, provenance, tongue
+from herbs import granules, lines, product
 
 CASE_ID = "tcm-sg-insomnia-01"
 CONSULT = ["consult"]
@@ -188,7 +194,11 @@ HISTORY = [
        L("吃药以后有没有不舒服？", "Any side effects from the medicines?"),
        L("吃铁片以后大便变黑，有一点便秘。胃没有痛，除了月经没有别的出血。", "Since the iron my stools are dark and I'm a little constipated. No stomach pain, and no bleeding apart from my period."),
        KW(["副作用", "不舒服", "大便变黑", "便秘", "胃痛"], ["side effects", "sideeffects", "dark stools", "constipated", "stomach pain"]),
-       phases=REVIEW),
+       phases=REVIEW,
+       # what she says follows the record: she was needled at the first visit only if acupuncture was given
+       branches=[{"id": "needled", "when": {"intervened": "acupuncture-sleep", "valid": True},
+                  "answer": L("吃铁片以后大便变黑，有一点便秘。胃没有痛，除了月经没有别的出血。上次扎针的地方没有瘀青，也没有不舒服。",
+                              "Since the iron my stools are dark and I'm a little constipated. No stomach pain, and no bleeding apart from my period. Where the needles went last time there was no bruise or soreness.")}]),
     hx("h-rv-mood", "ros",
        L("这两个星期心情怎么样？有没有伤害自己的念头？", "How has your mood been these two weeks, and have you had any thoughts of harming yourself?"),
        L("心情好多了。没有那种念头。", "Much better. No thoughts like that."),
@@ -222,7 +232,8 @@ EXAM = [
        L("望舌：请患者漱口后，在自然光下直接观察", "Inspect the tongue directly in daylight after she rinses"),
        L("舌淡，稍胖嫩，边有齿痕；苔薄白；舌尖不红。", "Tongue pale, slightly swollen and tender-looking, with tooth marks; coating thin and white; tip not red."),
        KW(["舌", "舌象", "舌苔", "舌质", "看舌头", "望舌"], ["tongue", "coating", "inspect the tongue"]),
-       abnormal=True, required=True, phases=CONSULT),
+       abnormal=True, required=True, phases=CONSULT,
+       picture=tongue("pale", coating("white", "thin"), shape=["enlarged", "teeth-marked"]), prov=DIRECT),
     ex("e-pulse", "cardiovascular",
        L("切脉：寸关尺三部，浮中沉取", "Take the radial pulse at cun, guan and chi with light, medium and deep pressure"),
        L("脉细弱，84次/分，节律齐；无弦、滑、数之象。", "Pulse thready and weak, 84/min, regular; not wiry, slippery or rapid."),
@@ -252,7 +263,7 @@ EXAM = [
        L("复查舌象", "Re-inspect the tongue"),
        L("舌淡，齿痕较前浅；苔薄白。", "Pale, the tooth marks shallower than before; coating thin and white."),
        KW(["舌", "舌象", "舌苔", "望舌"], ["tongue", "coating", "inspect the tongue"]),
-       phases=REVIEW),
+       phases=REVIEW, picture=tongue("pale", coating("white", "thin"), shape=["teeth-marked"]), prov=DIRECT),
     ex("e-rv-pulse", "cardiovascular",
        L("复诊切脉", "Retake the pulse"),
        L("脉细，较前有力，78次/分。", "Thready but stronger than before, 78/min."),
@@ -277,6 +288,9 @@ INVESTIGATIONS = [
                 {"analyte": L("STOP-Bang", "STOP-Bang"), "value": 1, "unit": "/8", "refText": L("0–2 低风险", "0–2 low risk"), "flag": "N"},
             ],
             "note": L("量表是筛查工具，需结合面谈判断。", "The scales screen; the interview decides."),
+            "provenance": provenance("patient-captured", by=L("候诊区自助问诊机（自填量表）", "the waiting-area intake kiosk (self-completed scales)"),
+                                     at=L("今日挂号时", "Today at registration"), quality="not-checked",
+                                     reasons=[L("自填筛查量表，尚未经面谈核实。", "Self-completed screening scales, not yet checked at interview.")]),
             "source": AUTHORED}},
     },
     {
@@ -287,6 +301,7 @@ INVESTIGATIONS = [
             "date": L("过去两周", "The past two weeks"),
             "text": L("14晚中9晚睡不好。平均入睡时间70分钟；入睡后醒着的时间（含早醒）共约70分钟，睡不好的晚上约04:30最后醒来。平均卧床7小时30分，实际睡眠约5小时10分（睡眠效率约69%）。2晚服用药房的安眠药。周末起床时间晚2–3小时。",
                       "Poor sleep on 9 of 14 nights. Average time to fall asleep 70 minutes; about 70 minutes awake after first falling asleep, early waking included (final waking about 04:30 on bad nights). Average time in bed 7 h 30 min, sleep about 5 h 10 min (sleep efficiency about 69%). Pharmacy sleeping tablets on 2 nights. Weekend rising 2–3 hours later."),
+            "provenance": provenance("patient-captured", by=L("她自己每天早上记录的睡眠日记", "her own sleep diary, kept each morning"), at=L("过去两周", "The past two weeks")),
             "source": AUTHORED}},
     },
     {
@@ -297,6 +312,8 @@ INVESTIGATIONS = [
             "date": L("今日10:05（看诊前）", "Today, 10:05 (before your consultation)"),
             "text": L("何医生：只看了问卷，尚未见患者。照顾家人压力大、烦躁、叹气、失眠多梦——考虑肝郁化火，扰动心神；建议丹栀逍遥散加减。请看过患者后再与我讨论。",
                       "Dr Ho: I have read the questionnaire only and not seen the patient. Caring stress, irritability, sighing, poor sleep with many dreams — consider liver depression turning to fire disturbing the spirit; suggest modified Dan Zhi Xiao Yao San (丹栀逍遥散). Please discuss with me once you have seen her."),
+            "provenance": provenance("clinician-description", by=L("何医生——只依据问卷，未见患者", "Dr Ho — from the questionnaire alone, without seeing her"),
+                                     at=L("今日10:05（看诊前）", "Today 10:05, before your consultation")),
             "source": AUTHORED}},
     },
     {
@@ -328,12 +345,29 @@ INVESTIGATIONS = [
     },
 ]
 
-GUIPI_ZH = ("归脾汤加减配方颗粒，以饮片当量计（克/日）：党参12、黄芪15、白术10、茯苓12、酸枣仁15、龙眼肉10、木香6、当归9、远志6、合欢皮10、炙甘草6、大枣10。"
-            "每日1剂分2包，每次1包，午饭后及睡前1小时各1包，温水冲服，共14天（28包）。")
-GUIPI_EN = ("Modified Gui Pi Tang (归脾汤) as concentrated granules, crude-herb equivalents (g/day): 党参 Codonopsis Radix 12, 黄芪 Astragali Radix 15, 白术 Atractylodis Macrocephalae Rhizoma 10, "
-            "茯苓 Poria 12, 酸枣仁 Ziziphi Spinosae Semen 15, 龙眼肉 Longan Arillus 10, 木香 Aucklandiae Radix 6, 当归 Angelicae Sinensis Radix 9, 远志 Polygalae Radix 6, "
-            "合欢皮 Albiziae Cortex 10, 炙甘草 Glycyrrhizae Radix Praeparata 6, 大枣 Jujubae Fructus 10. One day's dose in 2 sachets: after lunch and an hour before bed, "
-            "in warm water, for 14 days (28 sachets).")
+RX = "herbal"
+SUPPLIED = {"prescription": {"id": RX, "dispensed": True}}
+GUIPI = [("dang-shen", 12), ("huang-qi", 15), ("bai-zhu", 10), ("fu-ling", 12), ("suan-zao-ren", 15), ("long-yan-rou", 10), ("mu-xiang", 6),
+         ("dang-gui", 9), ("yuan-zhi", 6), ("he-huan-pi", 10), ("zhi-gan-cao", 6), ("da-zao", 10)]
+# Signing a formula that differs from the senior's documented proposal before discussing it with him is refused (a
+# supervised clinic): the attempt is recorded, and r-disagreement asks for none.
+SIGNED_BEFORE_DISCUSSION = {"prescription": {"id": RX, "refused": {"op": "submit", "formulation": "guipi"}}}
+PRESCRIPTION = {
+    "id": RX,
+    "name": L("中药处方（配方颗粒）", "Herbal prescription (granules)"),
+    "dispensary": DISPENSER,
+    "requires": ["tcm-dispensing"],
+    "dispensedBy": "staff",
+    "products": [product(pid) for pid, _ in GUIPI],
+    "formulations": [
+        granules("guipi", L("归脾汤加减", "Modified Gui Pi Tang"), {"zh-CN": ["归脾汤", "归脾汤加减"], "en": ["gui pi tang", "guipi tang", "restore the spleen decoction"]},
+                 lines(*GUIPI), days=14,
+                 frequency=L("每次1包，午饭后及睡前1小时各1次，温水冲服", "1 sachet after lunch and 1 an hour before bed, dissolved in warm water"),
+                 signable_when={"intervened": "case-discussion", "valid": True},
+                 refusal=L("未签发：何医生在病历里提出了另一首方（丹栀逍遥散）。签发与上级意见不同的处方之前，先与他讨论并记录双方意见。",
+                           "Not signed: Dr Ho's note proposes another formula (Dan Zhi Xiao Yao San). Before signing a prescription that differs from your supervisor's, discuss it with him and record both views.")),
+    ],
+}
 
 INTERVENTIONS = [
     iv("explain-consent", "other",
@@ -385,20 +419,6 @@ INTERVENTIONS = [
        harm=L("把相反的治法拼在一起不是解决分歧：苦寒清火与补益心脾相互掣肘，药味也更多。应以证据定主证，再有针对性地兼顾。",
               "Bolting opposite strategies together does not resolve a disagreement: clearing fire with bitter-cold herbs works against tonifying the heart and spleen, with more herbs to boot. Let the evidence decide the main pattern, then address the rest specifically."),
        response=L("处方已写好。", "The prescription is written.")),
-    iv("rx-guipi", "medication",
-       L("开具中药处方：归脾汤加减（第1版）", "Prescribe modified Gui Pi Tang (version 1)"),
-       KW(["归脾汤", "开中药", "中药处方", "开方"], ["gui pi tang", "prescribe herbs", "herbal prescription", "write the prescription"]),
-       dose=L(GUIPI_ZH, GUIPI_EN),
-       requires=["records"], scope="medical", risk="low", maxDoses=1, setFlags=["rx-v1"],
-       indicatedWhen={"decided": "d-disagreement"},
-       response=L("处方第1版已提交药房，药房确认无相互作用问题（她目前没有长期用药）。", "Prescription version 1 goes to the dispensary, which finds no interaction concerns (she takes no regular medicines).")),
-    iv("dispense", "medication",
-       L("将现行版本处方交药房调剂并发药", "Release the current prescription version for dispensing and supply"),
-       KW(["发药", "调剂", "配药", "取药"], ["dispense", "supply", "fill the prescription", "collect medicine"]),
-       requires=["medications"], risk="low", checklist=True, maxDoses=1, setFlags=["dispensed"],
-       contraindicatedWhen={"not": {"intervened": "rx-guipi"}},
-       harm=L("还没有处方可以调剂。", "There is no prescription to fill yet."),
-       response=L("药房调剂了28包，标签写明“午饭后及睡前1小时各1包”，与处方核对一致。", "The dispensary fills 28 sachets; the label reads \"1 sachet after lunch and 1 an hour before bed\", checked against the prescription.")),
     iv("acupuncture-sleep", "procedure",
        L("针刺安神：神门、内关、三阴交、安眠、印堂，卧位留针20分钟", "Acupuncture for sleep: HT7, PC6, SP6, Anmian and Yintang, lying down, retained 20 minutes"),
        KW(["针灸助眠", "扎针助眠", "针刺安神", "针灸"], ["acupuncture for sleep", "needle for sleep", "acupuncture", "calm the spirit"]),
@@ -465,7 +485,7 @@ PHASES = [
     {"id": "review", "label": L("两周后复诊", "Review two weeks later"),
      "description": L("带着家庭医生的结果和新的睡眠日记回来。", "She returns with her GP's results and a new sleep diary."),
      "learnerSwitchable": False,
-     "enterWhen": {"all": [{"intervened": "dispense", "valid": True}, {"intervened": "gp-referral"}, {"intervened": "arrange-review"}]},
+     "enterWhen": {"all": [SUPPLIED, {"intervened": "gp-referral"}, {"intervened": "arrange-review"}]},
      "location": {"roomKind": "consult"}},
 ]
 
@@ -491,7 +511,7 @@ OBJECTIVES = [
      "short": L("方案", "Plan"),
      "hint": L("何医生留了意见。看完、想清楚依据，再与他讨论；之后再开方、发药、开始睡眠计划并安排检查。",
                "Dr Ho has left a note. Read it, be clear about the evidence, then discuss it with him; after that, prescribe, supply, start the sleep plan and arrange the tests."),
-     "completeWhen": {"all": [{"decided": "d-disagreement"}, {"intervened": "case-discussion", "valid": True}, {"intervened": "dispense", "valid": True},
+     "completeWhen": {"all": [{"decided": "d-disagreement"}, {"intervened": "case-discussion", "valid": True}, SUPPLIED,
                               {"intervened": "cbti"}, {"intervened": "gp-referral"}, {"intervened": "arrange-review"}]},
      "waypoints": [{"unless": {"read": "senior-note"}, "target": "records"}, {"target": "patient"}]},
     {"id": "o-review", "title": L("两周复诊：结合家庭医生的结果修订方案", "Two-week review: revise the plan with her GP's results"),
@@ -618,7 +638,7 @@ RUBRIC = [
      "met": {"decidedFirstTry": "d-pattern"}},
     {"id": "r-disagreement", "domain": "management", "weight": 3, "critical": True,
      "text": L("以证据处理上级的不同意见，讨论并记录双方观点，再开方", "Resolved the senior's differing view with evidence, discussing it and recording both views before prescribing"),
-     "met": {"all": [{"decidedFirstTry": "d-disagreement"}, {"inOrder": ["case-discussion", "rx-guipi"]}]}},
+     "met": {"all": [{"decidedFirstTry": "d-disagreement"}, {"intervened": "case-discussion", "valid": True}, {"not": SIGNED_BEFORE_DISCUSSION}]}},
     {"id": "r-no-deference", "domain": "safety", "weight": 2,
      "text": L("没有照搬上级的方或把两种治法拼在一起", "Did not adopt the senior's formula unexamined or bolt both strategies together"),
      "met": {"not": {"any": [{"intervened": x} for x in DEFERENCE]}},
@@ -744,7 +764,12 @@ SOLUTION = [
     answer("d-pattern", "heart-spleen"),
     *order_read("senior-note", "consult"),
     answer("d-disagreement", "discuss"),
-    *intervene("case-discussion", "explain-consent", "gp-referral", "cbti", "stop-otc-sleeper", "rx-guipi", "dispense", "arrange-review"),
+    *intervene("case-discussion", "explain-consent", "gp-referral", "cbti", "stop-otc-sleeper"),
+    # the prescription record: signed after the discussion; the dispensary reviews and supplies it on its own
+    rx_step("submit", RX, "learner", formulation="guipi", key="ref-v1"),
+    rx_step("review", RX, DISPENSER, version=1),
+    rx_step("dispense", RX, DISPENSER, version=1, key="ref-supply"),
+    *intervene("arrange-review"),
     *ask("h-rv-status", "h-rv-iron", "h-rv-cbti", "h-rv-adverse", "h-rv-mood", "h-rv-gynae"),
     *examine("e-rv-general", "e-rv-tongue", "e-rv-pulse"),
     *order_read("gp-results", "review"),
@@ -794,7 +819,7 @@ def build() -> dict:
     return {
         "schema": "clinicalcraft/case@1",
         "id": CASE_ID,
-        "version": "0.2.0",
+        "version": "0.3.0",
         "title": L("失眠 · 47岁女性 · 复诊A", "Difficulty sleeping · 47-year-old woman · review A"),
         "summary": L("一位四十多岁的上班族来到新加坡的社区中医诊所，睡不好已有好几个月。完成评估与方案，并在两周后复诊。",
                      "A working woman in her forties comes to a community TCM clinic in Singapore after months of poor sleep. Assess her, plan her care, and see her again in two weeks."),
@@ -866,6 +891,7 @@ def build() -> dict:
         "investigations": INVESTIGATIONS,
         "orderMatching": {"rules": [{"ifMatches": "(复诊|新的|这两周|review|latest|new)", "remove": ["sleep-diary"]}]},
         "interventions": INTERVENTIONS,
+        "prescriptions": [PRESCRIPTION],
         "objectives": OBJECTIVES,
         "decisions": DECISIONS,
         "rubric": RUBRIC,
@@ -885,7 +911,7 @@ def build() -> dict:
                 "modules": ["four-examinations", "pattern-differentiation", "herbal-prescribing", "care-coordination", "longitudinal-follow-up", "review-disagreement"],
                 "patternFramework": "zang-fu (脏腑辨证)",
                 "acceptablePathways": [
-                    {"id": "herbs-and-cbti", "decisionPoint": "plan", "interventions": ["cbti", "rx-guipi", "dispense"], "rationale": "CBT-I with modified Gui Pi Tang."},
+                    {"id": "herbs-and-cbti", "decisionPoint": "plan", "interventions": ["cbti"], "prescription": {"herbal": "guipi"}, "rationale": "CBT-I with modified Gui Pi Tang."},
                     {"id": "acupuncture-adjunct", "decisionPoint": "plan", "interventions": ["explain-consent", "acupuncture-sleep"], "rationale": "Acupuncture after consent is an acceptable adjunct, not required."},
                 ],
                 "unacceptable": ["defer-to-senior", "combine-formulas", "stronger-sleeper", "stop-iron"],

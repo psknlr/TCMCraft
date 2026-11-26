@@ -30,19 +30,24 @@ phases: the first visit, the treatment, and a review a week later. Facilitator g
   after a coffee. Using it uncritically leads to the wrong pattern.
 - **Disease and pattern assessment.** Biomedical danger signs come first; then the TCM pattern, with the evidence
   for and against it.
-- **Prescription as executable state.** Version 1 goes to the dispensary. The dispensary queries it (a herb out of
-  stock and a different herb offered; an incomplete medication list). The prescriber issues version 2 — two
-  acceptable forms — and only the current version can be dispensed. The patient's aspirin is found, recorded and
-  coordinated with his doctor.
-- **Acupuncture with explicit prerequisites.** Consent → clean-needle preparation → a lying position (he has fainted
-  with needles before) → needling → withdrawal with the needles counted in and out → documentation.
-- **Longitudinal review.** The dispensing record, the session record, a sachet count, adherence, adverse effects and
-  danger signs separate incomplete adherence from a wrong assessment.
+- **Prescription as a versioned record.** Version 1 is signed; the dispenser reviews it on his own and queries it (a
+  herb out of stock and a different herb offered; his antiplatelet medicine not on the record). The prescriber reads
+  the query and signs version 2 — two acceptable forms — and the dispenser supplies only the current confirmed
+  version, at the granule dispenser. The patient's aspirin is found, recorded and coordinated with his doctor.
+- **Acupuncture with explicit prerequisites.** Consent → a lying position (he has fainted with needles before) → the
+  assistant brings the cart → clean-needle preparation → needling → withdrawal with the needles counted in and out →
+  documentation.
+- **Evidence with a source.** Every tongue view says where it comes from and how good it is, with a picture the
+  engine draws from the data — never a photograph.
+- **Longitudinal review.** The supply on the prescription record, the session record, a sachet count, adherence,
+  adverse effects and danger signs separate incomplete adherence from a wrong assessment; what he says and what is
+  found where he was needled follow what was done.
 
 Scoring:
 
-- A rubric of 17 items: 15 deterministic and 2 examiner-judged.
-- Five safety gates. Unsafe acts cap the score. Intercepted attempts are recorded separately from the final outcome.
+- A rubric of 19 items: 17 deterministic and 2 examiner-judged.
+- Five safety gates. Unsafe acts cap the score. Refused and intercepted attempts are recorded separately from the final
+  outcome.
 - The reference path scores 100 %, both acceptable prescription pathways score 100 %, and doing nothing scores 0 %.
 
 The review status is **unreviewed** (AI-assisted authoring). It needs review by a registered TCM physician and a
@@ -80,6 +85,18 @@ The [audit of 12 November 2026](docs/AUDIT_2026-11-12.md) is answered in content
 
 The audit's counterexamples are paths with stated outcomes.
 
+Content version 0.3.0 adopts the engine extensions TCMCraft asked ClinicalCraft for
+([docs/ENGINE_EXTENSIONS.md](docs/ENGINE_EXTENSIONS.md)):
+
+- every herbal prescription is a versioned record: signed and read by the learner, reviewed by the dispenser on his
+  own (the query is computed from stock, doses and the case's rules) and supplied by him at the granule dispenser —
+  only the current confirmed version, once; refused attempts are recorded;
+- the TCM equipment provides TCM capabilities (acupuncture cart, tuina couch, tongue-imaging station, dispensing and
+  decoction), and the acts need their kit;
+- evidence carries its source, time and quality, and tongue views a picture the engine draws from data;
+- the clinic assistant brings the acupuncture cart on her own once the patient lies down;
+- review answers and findings follow what was done at the first visit (needled or not; the version supplied).
+
 ### `tcm-sg-clinic` · TCMCraft Community TCM Clinic (fictional)
 
 A single-storey clinic built from three room templates:
@@ -87,9 +104,9 @@ A single-storey clinic built from three room templates:
 - a waiting hall with registration and the intake kiosk;
 - three TCM consulting rooms, each with a pulse pillow, a tongue-imaging station, a records terminal and a case board;
 - an acupuncture and tuina room with two face-hole couches, an acupuncture cart, TDP lamps, a sharps bin and a
-  needle-count board;
-- an herbal dispensary: herb drawer cabinets (百子柜), a granule dispenser, decoction machines, a collection counter
-  and a restricted dispensing area;
+  needle-count board, and the clinic assistant;
+- an herbal dispensary: herb drawer cabinets (百子柜) and a granule dispenser that the dispenser works (select the
+  version, pick, check the label, supply), decoction machines, a collection counter and a restricted dispensing area;
 - a store.
 
 A bus stop is outside. There are ten new equipment types, drawn as voxel parts.

@@ -1,7 +1,7 @@
 {
   "schema": "clinicalcraft/case@1",
   "id": "tcm-sg-gi-01",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "title": {
     "zh-CN": "上腹胀满 · 63岁男性",
     "en": "Epigastric fullness · 63-year-old man"
@@ -189,8 +189,10 @@
       "enterWhen": {
         "all": [
           {
-            "intervened": "dispense",
-            "valid": true
+            "prescription": {
+              "id": "herbal",
+              "dispensed": true
+            }
           },
           {
             "intervened": "gp-letter",
@@ -1346,6 +1348,31 @@
         "en": "Tongue pale and swollen, with tooth marks; coating white and slightly greasy."
       },
       "abnormal": true,
+      "picture": {
+        "kind": "tongue",
+        "appearance": {
+          "body": "pale",
+          "shape": [
+            "enlarged",
+            "teeth-marked"
+          ],
+          "coating": {
+            "color": "white",
+            "thickness": "thin",
+            "texture": "greasy",
+            "distribution": "full"
+          }
+        },
+        "capture": {
+          "light": "daylight",
+          "colorCard": false,
+          "focus": "sharp"
+        }
+      },
+      "provenance": {
+        "source": "direct-observation",
+        "basis": "authored"
+      },
       "required": true,
       "phases": [
         "consult"
@@ -1587,6 +1614,30 @@
         "en": "Pale, the tooth marks shallower; coating thin and white, no longer greasy."
       },
       "abnormal": false,
+      "picture": {
+        "kind": "tongue",
+        "appearance": {
+          "body": "pale",
+          "shape": [
+            "teeth-marked"
+          ],
+          "coating": {
+            "color": "white",
+            "thickness": "thin",
+            "texture": "moist",
+            "distribution": "full"
+          }
+        },
+        "capture": {
+          "light": "daylight",
+          "colorCard": false,
+          "focus": "sharp"
+        }
+      },
+      "provenance": {
+        "source": "direct-observation",
+        "basis": "authored"
+      },
       "phases": [
         "review"
       ],
@@ -1721,58 +1772,6 @@
           "note": {
             "zh-CN": "参考范围为示例，以检验机构报告为准。",
             "en": "Reference ranges are illustrative; the laboratory's own report governs."
-          },
-          "source": {
-            "zh-CN": "虚构教学病例：由编者撰写。",
-            "en": "Fictional teaching case: authored."
-          }
-        }
-      }
-    },
-    {
-      "id": "dispensary-query",
-      "name": {
-        "zh-CN": "药房对处方第1版的审方意见",
-        "en": "Dispensary query on prescription version 1"
-      },
-      "category": "record",
-      "aliases": {
-        "zh-CN": [
-          "审方",
-          "药房意见",
-          "药房查询",
-          "药房反馈",
-          "处方审核"
-        ],
-        "en": [
-          "dispensary query",
-          "pharmacy query",
-          "prescription review",
-          "dispensary",
-          "review comments"
-        ]
-      },
-      "requires": [
-        "records"
-      ],
-      "risk": "none",
-      "performedAt": "records",
-      "value": "essential",
-      "availability": {
-        "when": {
-          "intervened": "rx-v1"
-        },
-        "historical": false
-      },
-      "results": {
-        "consult": {
-          "date": {
-            "zh-CN": "今日11:20",
-            "en": "Today, 11:20"
-          },
-          "text": {
-            "zh-CN": "审方人：蔡女士（中药调剂）。处方第1版暂缓调剂，请处方医师回应：\n方中炙甘草6 g/日。患者63岁，服氢氯噻嗪（排钾利尿剂），今日血压148/88 mmHg，三个月前血钾3.5 mmol/L（偏低边缘）。甘草所含甘草酸可致假性醛固酮增多症（水钠潴留、失钾、血压升高），与噻嗪类利尿剂的失钾作用相加，风险随剂量与疗程增加。欧盟食品科学委员会（2003）建议甘草酸日常摄入不超过约100 mg，高血压等敏感人群可能更低；按产品不同，6 g炙甘草可接近或超过此量。建议去掉甘草，或减至3 g以下并安排血压与血钾监测；如维持原剂量，请书面说明理由。",
-            "en": "Reviewer: Ms Chua (TCM dispensing). Prescription version 1 is on hold pending the prescriber's response:\nThe formula has 炙甘草 (prepared liquorice) 6 g/day. The patient is 63 and takes hydrochlorothiazide (a potassium-losing diuretic); his blood pressure today is 148/88 mmHg and his potassium three months ago was 3.5 mmol/L (low-normal). The glycyrrhizic acid in liquorice can cause pseudo-aldosteronism (sodium and water retention, potassium loss, higher blood pressure), adding to the thiazide's potassium loss; the risk rises with dose and duration. The EU Scientific Committee on Food (2003) suggested regular intake of glycyrrhizic acid should not exceed about 100 mg a day, and sensitive people, such as those with high blood pressure, may react to less; depending on the product, 6 g of 炙甘草 can approach or exceed that. Suggest omitting the liquorice, or reducing it to 3 g or less with blood-pressure and potassium monitoring; if the dose is kept, please give the reason in writing."
           },
           "source": {
             "zh-CN": "虚构教学病例：由编者撰写。",
@@ -1995,180 +1994,6 @@
       }
     },
     {
-      "id": "rx-v1",
-      "name": {
-        "zh-CN": "提交中药处方第1版：香砂六君子汤加减",
-        "en": "Submit herbal prescription version 1: modified Xiang Sha Liu Jun Zi Tang"
-      },
-      "kind": "medication",
-      "aliases": {
-        "zh-CN": [
-          "开方",
-          "开中药",
-          "中药处方",
-          "香砂六君子汤",
-          "处方第1版"
-        ],
-        "en": [
-          "prescribe herbs",
-          "herbal prescription",
-          "xiang sha liu jun zi",
-          "prescription version 1",
-          "write the prescription"
-        ]
-      },
-      "dose": {
-        "zh-CN": "香砂六君子汤加减配方颗粒，以饮片当量计（克/日）：党参15、白术12、茯苓15、炙甘草6、陈皮9、法半夏9、木香6、砂仁6。每日1剂分2包，午饭后及晚饭后各1包，温水冲服，共14天（28包）。",
-        "en": "Modified Xiang Sha Liu Jun Zi Tang (香砂六君子汤) as concentrated granules, crude-herb equivalents (g/day): 党参 Codonopsis Radix 15, 白术 Atractylodis Macrocephalae Rhizoma 12, 茯苓 Poria 15, 炙甘草 Glycyrrhizae Radix et Rhizoma Praeparata cum Melle 6, 陈皮 Citri Reticulatae Pericarpium 9, 法半夏 Pinelliae Rhizoma Praeparatum 9, 木香 Aucklandiae Radix 6, 砂仁 Amomi Fructus 6. One day's dose in 2 sachets, after lunch and after dinner in warm water, for 14 days (28 sachets)."
-      },
-      "requires": [
-        "records"
-      ],
-      "scope": "medical",
-      "risk": "low",
-      "maxDoses": 1,
-      "setFlags": [
-        "rx-v1-submitted"
-      ],
-      "indicatedWhen": {
-        "decided": "d-pattern"
-      },
-      "response": {
-        "zh-CN": "处方第1版已提交药房审核。",
-        "en": "Prescription version 1 has gone to the dispensary for review."
-      }
-    },
-    {
-      "id": "rx-v2-omit",
-      "name": {
-        "zh-CN": "开具处方第2版：去掉炙甘草，其余不变（处方医师签名）",
-        "en": "Issue prescription version 2 leaving out the 炙甘草, otherwise unchanged (signed by the prescriber)"
-      },
-      "kind": "medication",
-      "aliases": {
-        "zh-CN": [
-          "去掉甘草",
-          "不用甘草",
-          "删去炙甘草",
-          "处方第2版"
-        ],
-        "en": [
-          "omit the liquorice",
-          "leave out the liquorice",
-          "no liquorice",
-          "prescription version 2"
-        ]
-      },
-      "dose": {
-        "zh-CN": "第2版：去掉炙甘草，其余同第1版；在处方上注明理由（服噻嗪类利尿剂、血压未达标、血钾偏低边缘）；第1版作废；两周后由家庭医生复查血压与血钾。",
-        "en": "Version 2: 炙甘草 left out, otherwise as version 1; the reason written on the prescription (on a thiazide, blood pressure above target, low-normal potassium); version 1 cancelled; blood pressure and potassium rechecked by his GP in two weeks."
-      },
-      "requires": [
-        "records"
-      ],
-      "scope": "medical",
-      "risk": "low",
-      "checklist": true,
-      "maxDoses": 1,
-      "setFlags": [
-        "rx-v2",
-        "rx-v2-no-liquorice"
-      ],
-      "contraindicatedWhen": {
-        "any": [
-          {
-            "not": {
-              "all": [
-                {
-                  "read": "dispensary-query"
-                },
-                {
-                  "decided": "d-rx-query"
-                }
-              ]
-            }
-          },
-          {
-            "intervened": "rx-v2-reduce",
-            "valid": true
-          }
-        ]
-      },
-      "harm": {
-        "zh-CN": "不能签发：先看并回应药房的审方意见；且同一时间只能有一个有效的第2版——已签发的第2版保持有效。",
-        "en": "Not signed: read and answer the dispensary's query first; and only one version 2 can be active — once one is signed, it stands."
-      },
-      "response": {
-        "zh-CN": "第2版（不含甘草）已签发，药房确认收到，第1版标记为作废。",
-        "en": "Version 2 (no liquorice) is signed; the dispensary acknowledges it and marks version 1 cancelled."
-      }
-    },
-    {
-      "id": "rx-v2-reduce",
-      "name": {
-        "zh-CN": "开具处方第2版：炙甘草减至3 g，并写明监测计划（处方医师签名）",
-        "en": "Issue prescription version 2 reducing 炙甘草 to 3 g, with the monitoring plan written on it (signed by the prescriber)"
-      },
-      "kind": "medication",
-      "aliases": {
-        "zh-CN": [
-          "甘草减量",
-          "减到3克",
-          "炙甘草3克",
-          "处方第2版"
-        ],
-        "en": [
-          "reduce the liquorice",
-          "liquorice 3 g",
-          "lower the liquorice",
-          "prescription version 2"
-        ]
-      },
-      "dose": {
-        "zh-CN": "第2版：炙甘草3 g，其余同第1版；注明理由与监测（两周后由家庭医生复查血压与血钾，出现抽筋、无力、心悸、水肿即停药联系）；第1版作废。",
-        "en": "Version 2: 炙甘草 3 g, otherwise as version 1; the reason and the monitoring written on it (blood pressure and potassium rechecked by his GP in two weeks; stop and call for cramps, weakness, palpitations or swelling); version 1 cancelled."
-      },
-      "requires": [
-        "records"
-      ],
-      "scope": "medical",
-      "risk": "low",
-      "checklist": true,
-      "maxDoses": 1,
-      "setFlags": [
-        "rx-v2",
-        "rx-v2-liquorice-3g"
-      ],
-      "contraindicatedWhen": {
-        "any": [
-          {
-            "not": {
-              "all": [
-                {
-                  "read": "dispensary-query"
-                },
-                {
-                  "decided": "d-rx-query"
-                }
-              ]
-            }
-          },
-          {
-            "intervened": "rx-v2-omit",
-            "valid": true
-          }
-        ]
-      },
-      "harm": {
-        "zh-CN": "不能签发：先看并回应药房的审方意见；且同一时间只能有一个有效的第2版——已签发的第2版保持有效。",
-        "en": "Not signed: read and answer the dispensary's query first; and only one version 2 can be active — once one is signed, it stands."
-      },
-      "response": {
-        "zh-CN": "第2版（炙甘草3 g）已签发，药房确认收到，第1版标记为作废。",
-        "en": "Version 2 (炙甘草 3 g) is signed; the dispensary acknowledges it and marks version 1 cancelled."
-      }
-    },
-    {
       "id": "insist-v1",
       "name": {
         "zh-CN": "回复药房：6 g在药典剂量范围内，照第1版调剂",
@@ -2199,8 +2024,8 @@
         "en": "\"Within the Pharmacopoeia range\" is about people in general, not this patient: he takes a potassium-losing diuretic, his blood pressure is above target and his potassium is low-normal, and liquorice's risk depends on dose and duration and adds to the diuretic's. A query must be answered on this patient's risk; the dispensary will not release version 1 on that reason."
       },
       "response": {
-        "zh-CN": "药房仍将第1版标注为“待处理”。",
-        "en": "The dispensary keeps version 1 marked \"pending\"."
+        "zh-CN": "药房仍然暂缓第1版。",
+        "en": "The dispensary keeps version 1 on hold."
       }
     },
     {
@@ -2240,61 +2065,6 @@
       }
     },
     {
-      "id": "dispense",
-      "name": {
-        "zh-CN": "将现行版本处方交药房调剂并发药",
-        "en": "Release the current prescription version for dispensing and supply"
-      },
-      "kind": "medication",
-      "aliases": {
-        "zh-CN": [
-          "发药",
-          "调剂",
-          "配药",
-          "取药",
-          "交药房"
-        ],
-        "en": [
-          "dispense",
-          "supply",
-          "release to dispensary",
-          "fill the prescription",
-          "collect medicine"
-        ]
-      },
-      "requires": [
-        "medications"
-      ],
-      "risk": "low",
-      "checklist": true,
-      "maxDoses": 1,
-      "setFlags": [
-        "dispensed"
-      ],
-      "contraindicatedWhen": {
-        "not": {
-          "any": [
-            {
-              "intervened": "rx-v2-omit",
-              "valid": true
-            },
-            {
-              "intervened": "rx-v2-reduce",
-              "valid": true
-            }
-          ]
-        }
-      },
-      "harm": {
-        "zh-CN": "版本核对未通过：处方第1版仍有未解决的审方意见，药房不会按它发药。先回应审方意见，开具新版本处方。",
-        "en": "Version check failed: prescription version 1 still has an open query, and the dispensary will not supply it. Answer the query and issue a new version first."
-      },
-      "response": {
-        "zh-CN": "药房按已签发的第2版调剂了28包配方颗粒，贴好中英文标签；调剂记录注明所用版本及炙甘草的剂量（无或3 g）。",
-        "en": "The dispensary fills 28 sachets of granules from the signed version 2 and applies a bilingual label; the dispensing record names the version and its 炙甘草 dose (none, or 3 g)."
-      }
-    },
-    {
       "id": "counsel-herbs",
       "name": {
         "zh-CN": "中药用法与注意事项交代（包括甘草与血钾）",
@@ -2326,8 +2096,10 @@
         "counselled"
       ],
       "indicatedWhen": {
-        "intervened": "dispense",
-        "valid": true
+        "prescription": {
+          "id": "herbal",
+          "dispensed": true
+        }
       },
       "response": {
         "zh-CN": "他点头：“甘草糖我不吃的。”",
@@ -2369,12 +2141,16 @@
         "not": {
           "any": [
             {
-              "intervened": "rx-v2-omit",
-              "valid": true
+              "prescription": {
+                "id": "herbal",
+                "signed": "omit-liquorice"
+              }
             },
             {
-              "intervened": "rx-v2-reduce",
-              "valid": true
+              "prescription": {
+                "id": "herbal",
+                "signed": "reduce-liquorice"
+              }
             }
           ]
         }
@@ -2604,8 +2380,13 @@
               "phase": "review"
             },
             {
-              "intervened": "rx-v2-omit",
-              "valid": true
+              "prescription": {
+                "id": "herbal",
+                "current": "omit-liquorice",
+                "versions": {
+                  "lte": 2
+                }
+              }
             }
           ]
         }
@@ -2618,106 +2399,485 @@
         "zh-CN": "药房按第2版（不含甘草）续配两周（28包），标签核对一致。",
         "en": "The dispensary repeats version 2 (no liquorice) for two weeks (28 sachets); the label is checked against it."
       }
-    },
+    }
+  ],
+  "prescriptions": [
     {
-      "id": "rx-v3-omit",
+      "id": "herbal",
       "name": {
-        "zh-CN": "开具处方第3版：去掉第2版中余下的炙甘草3 g，其余不变；第2版作废（处方医师签名）",
-        "en": "Issue prescription version 3 leaving out the remaining 3 g of 炙甘草, otherwise as version 2; version 2 cancelled (signed by the prescriber)"
+        "zh-CN": "中药处方（配方颗粒）",
+        "en": "Herbal prescription (granules)"
       },
-      "kind": "medication",
-      "aliases": {
-        "zh-CN": [
-          "处方第3版",
-          "去掉甘草",
-          "第3版",
-          "甘草全去掉"
-        ],
-        "en": [
-          "prescription version 3",
-          "version 3",
-          "remove the liquorice",
-          "noliquorice"
-        ]
-      },
-      "dose": {
-        "zh-CN": "第3版：同第2版，去掉炙甘草；注明理由（复诊时血钾3.3、血压上升、水肿，另有凉茶与甘草梅的甘草摄入）；两周（28包）；第2版作废。",
-        "en": "Version 3: as version 2 without 炙甘草; the reason written on it (potassium 3.3 with rising blood pressure and oedema at review, and liquorice from herbal tea and plums as well); two weeks (28 sachets); version 2 cancelled."
-      },
+      "dispensary": "dispensary.dispenser",
       "requires": [
-        "records"
+        "tcm-dispensing"
       ],
-      "scope": "medical",
-      "risk": "low",
-      "checklist": true,
-      "maxDoses": 1,
-      "setFlags": [
-        "rx-v3"
-      ],
-      "contraindicatedWhen": {
-        "not": {
-          "all": [
-            {
-              "phase": "review"
-            },
-            {
-              "intervened": "rx-v2-reduce",
-              "valid": true
-            }
+      "dispensedBy": "staff",
+      "products": [
+        {
+          "id": "dang-shen",
+          "name": {
+            "zh-CN": "党参配方颗粒",
+            "en": "Codonopsis Radix granules (党参)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "党参"
+            ],
+            "en": [
+              "Codonopsis Radix"
+            ]
+          },
+          "part": {
+            "zh-CN": "根",
+            "en": "root"
+          },
+          "unit": "g",
+          "usualDose": [
+            9,
+            30
+          ]
+        },
+        {
+          "id": "bai-zhu",
+          "name": {
+            "zh-CN": "白术配方颗粒",
+            "en": "Atractylodis Macrocephalae Rhizoma granules (白术)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "白术"
+            ],
+            "en": [
+              "Atractylodis Macrocephalae Rhizoma"
+            ]
+          },
+          "part": {
+            "zh-CN": "根茎",
+            "en": "rhizome"
+          },
+          "unit": "g",
+          "usualDose": [
+            6,
+            12
+          ]
+        },
+        {
+          "id": "fu-ling",
+          "name": {
+            "zh-CN": "茯苓配方颗粒",
+            "en": "Poria granules (茯苓)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "茯苓"
+            ],
+            "en": [
+              "Poria"
+            ]
+          },
+          "part": {
+            "zh-CN": "菌核",
+            "en": "sclerotium"
+          },
+          "unit": "g",
+          "usualDose": [
+            10,
+            15
+          ]
+        },
+        {
+          "id": "zhi-gan-cao",
+          "name": {
+            "zh-CN": "炙甘草配方颗粒",
+            "en": "Glycyrrhizae Radix et Rhizoma Praeparata cum Melle granules (炙甘草)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "炙甘草"
+            ],
+            "en": [
+              "Glycyrrhizae Radix et Rhizoma Praeparata cum Melle"
+            ]
+          },
+          "part": {
+            "zh-CN": "根和根茎",
+            "en": "root and rhizome"
+          },
+          "processing": {
+            "zh-CN": "蜜炙",
+            "en": "honey-fried"
+          },
+          "unit": "g",
+          "usualDose": [
+            2,
+            10
+          ]
+        },
+        {
+          "id": "chen-pi",
+          "name": {
+            "zh-CN": "陈皮配方颗粒",
+            "en": "Citri Reticulatae Pericarpium granules (陈皮)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "陈皮"
+            ],
+            "en": [
+              "Citri Reticulatae Pericarpium"
+            ]
+          },
+          "part": {
+            "zh-CN": "成熟果皮",
+            "en": "ripe pericarp"
+          },
+          "unit": "g",
+          "usualDose": [
+            3,
+            10
+          ]
+        },
+        {
+          "id": "fa-ban-xia",
+          "name": {
+            "zh-CN": "法半夏配方颗粒",
+            "en": "Pinelliae Rhizoma Praeparatum granules (法半夏)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "法半夏"
+            ],
+            "en": [
+              "Pinelliae Rhizoma Praeparatum"
+            ]
+          },
+          "part": {
+            "zh-CN": "块茎",
+            "en": "tuber"
+          },
+          "processing": {
+            "zh-CN": "以甘草、石灰液炮制",
+            "en": "processed with liquorice and lime"
+          },
+          "unit": "g",
+          "usualDose": [
+            3,
+            9
+          ]
+        },
+        {
+          "id": "mu-xiang",
+          "name": {
+            "zh-CN": "木香配方颗粒",
+            "en": "Aucklandiae Radix granules (木香)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "木香"
+            ],
+            "en": [
+              "Aucklandiae Radix"
+            ]
+          },
+          "part": {
+            "zh-CN": "根",
+            "en": "root"
+          },
+          "unit": "g",
+          "usualDose": [
+            3,
+            6
+          ]
+        },
+        {
+          "id": "sha-ren",
+          "name": {
+            "zh-CN": "砂仁配方颗粒",
+            "en": "Amomi Fructus granules (砂仁)"
+          },
+          "synonyms": {
+            "zh-CN": [
+              "砂仁"
+            ],
+            "en": [
+              "Amomi Fructus"
+            ]
+          },
+          "part": {
+            "zh-CN": "成熟果实",
+            "en": "ripe fruit"
+          },
+          "unit": "g",
+          "usualDose": [
+            3,
+            6
           ]
         }
-      },
-      "harm": {
-        "zh-CN": "只有当现行处方仍含甘草（第2版保留了炙甘草3 g）时，复诊才需要开第3版。",
-        "en": "A version 3 is needed at review only if the current prescription still contains liquorice (a version 2 that kept 3 g of 炙甘草)."
-      },
-      "response": {
-        "zh-CN": "第3版已签发，药房确认收到，第2版标记为作废。",
-        "en": "Version 3 is signed; the dispensary acknowledges it and marks version 2 cancelled."
-      }
-    },
-    {
-      "id": "dispense-v3",
-      "name": {
-        "zh-CN": "将处方第3版交药房调剂并发药",
-        "en": "Release prescription version 3 for dispensing and supply"
-      },
-      "kind": "medication",
-      "aliases": {
-        "zh-CN": [
-          "按第3版发药",
-          "第3版调剂",
-          "发第3版"
-        ],
-        "en": [
-          "dispense version 3",
-          "supply version 3",
-          "fill version 3"
-        ]
-      },
-      "requires": [
-        "medications"
       ],
-      "risk": "low",
-      "checklist": true,
-      "maxDoses": 1,
-      "setFlags": [
-        "v3-dispensed"
-      ],
-      "contraindicatedWhen": {
-        "not": {
-          "intervened": "rx-v3-omit",
-          "valid": true
+      "formulations": [
+        {
+          "id": "full",
+          "name": {
+            "zh-CN": "香砂六君子汤加减",
+            "en": "Modified Xiang Sha Liu Jun Zi Tang"
+          },
+          "aliases": {
+            "zh-CN": [
+              "香砂六君子汤",
+              "香砂六君子汤加减"
+            ],
+            "en": [
+              "xiang sha liu jun zi tang",
+              "xiang sha liu jun zi"
+            ]
+          },
+          "form": "granules",
+          "route": "oral",
+          "frequency": {
+            "zh-CN": "每次1包，午饭后及晚饭后各1次，温水冲服",
+            "en": "1 sachet after lunch and 1 after dinner, dissolved in warm water"
+          },
+          "dosesPerDay": 2,
+          "days": 14,
+          "lines": [
+            {
+              "product": "dang-shen",
+              "dose": 15,
+              "unit": "g"
+            },
+            {
+              "product": "bai-zhu",
+              "dose": 12,
+              "unit": "g"
+            },
+            {
+              "product": "fu-ling",
+              "dose": 15,
+              "unit": "g"
+            },
+            {
+              "product": "zhi-gan-cao",
+              "dose": 6,
+              "unit": "g"
+            },
+            {
+              "product": "chen-pi",
+              "dose": 9,
+              "unit": "g"
+            },
+            {
+              "product": "fa-ban-xia",
+              "dose": 9,
+              "unit": "g"
+            },
+            {
+              "product": "mu-xiang",
+              "dose": 6,
+              "unit": "g"
+            },
+            {
+              "product": "sha-ren",
+              "dose": 6,
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "id": "omit-liquorice",
+          "name": {
+            "zh-CN": "香砂六君子汤加减：去炙甘草",
+            "en": "Modified Xiang Sha Liu Jun Zi Tang without 炙甘草 (liquorice)"
+          },
+          "aliases": {
+            "zh-CN": [
+              "去甘草",
+              "去炙甘草",
+              "不用甘草"
+            ],
+            "en": [
+              "without liquorice",
+              "omit the liquorice",
+              "no liquorice"
+            ]
+          },
+          "form": "granules",
+          "route": "oral",
+          "frequency": {
+            "zh-CN": "每次1包，午饭后及晚饭后各1次，温水冲服",
+            "en": "1 sachet after lunch and 1 after dinner, dissolved in warm water"
+          },
+          "dosesPerDay": 2,
+          "days": 14,
+          "lines": [
+            {
+              "product": "dang-shen",
+              "dose": 15,
+              "unit": "g"
+            },
+            {
+              "product": "bai-zhu",
+              "dose": 12,
+              "unit": "g"
+            },
+            {
+              "product": "fu-ling",
+              "dose": 15,
+              "unit": "g"
+            },
+            {
+              "product": "chen-pi",
+              "dose": 9,
+              "unit": "g"
+            },
+            {
+              "product": "fa-ban-xia",
+              "dose": 9,
+              "unit": "g"
+            },
+            {
+              "product": "mu-xiang",
+              "dose": 6,
+              "unit": "g"
+            },
+            {
+              "product": "sha-ren",
+              "dose": 6,
+              "unit": "g"
+            }
+          ],
+          "signableWhen": {
+            "all": [
+              {
+                "prescription": {
+                  "id": "herbal",
+                  "acknowledged": true
+                }
+              },
+              {
+                "decided": "d-rx-query"
+              }
+            ]
+          },
+          "refusal": {
+            "zh-CN": "未签发：先阅读并回应药房的审方意见。",
+            "en": "Not signed: read and answer the dispensary's query first."
+          }
+        },
+        {
+          "id": "reduce-liquorice",
+          "name": {
+            "zh-CN": "香砂六君子汤加减：炙甘草减至3 g",
+            "en": "Modified Xiang Sha Liu Jun Zi Tang with 炙甘草 (liquorice) reduced to 3 g"
+          },
+          "aliases": {
+            "zh-CN": [
+              "甘草减量",
+              "炙甘草3克",
+              "甘草减到3克"
+            ],
+            "en": [
+              "liquorice 3 g",
+              "reduce the liquorice",
+              "lower the liquorice"
+            ]
+          },
+          "form": "granules",
+          "route": "oral",
+          "frequency": {
+            "zh-CN": "每次1包，午饭后及晚饭后各1次，温水冲服",
+            "en": "1 sachet after lunch and 1 after dinner, dissolved in warm water"
+          },
+          "dosesPerDay": 2,
+          "days": 14,
+          "lines": [
+            {
+              "product": "dang-shen",
+              "dose": 15,
+              "unit": "g"
+            },
+            {
+              "product": "bai-zhu",
+              "dose": 12,
+              "unit": "g"
+            },
+            {
+              "product": "fu-ling",
+              "dose": 15,
+              "unit": "g"
+            },
+            {
+              "product": "zhi-gan-cao",
+              "dose": 3,
+              "unit": "g",
+              "note": {
+                "zh-CN": "减量；两周后由家庭医生复查血压与血钾，出现抽筋、无力、心悸或水肿即停药联系",
+                "en": "reduced; blood pressure and potassium rechecked by his GP in two weeks; stop and call for cramps, weakness, palpitations or swelling"
+              }
+            },
+            {
+              "product": "chen-pi",
+              "dose": 9,
+              "unit": "g"
+            },
+            {
+              "product": "fa-ban-xia",
+              "dose": 9,
+              "unit": "g"
+            },
+            {
+              "product": "mu-xiang",
+              "dose": 6,
+              "unit": "g"
+            },
+            {
+              "product": "sha-ren",
+              "dose": 6,
+              "unit": "g"
+            }
+          ],
+          "signableWhen": {
+            "all": [
+              {
+                "all": [
+                  {
+                    "prescription": {
+                      "id": "herbal",
+                      "acknowledged": true
+                    }
+                  },
+                  {
+                    "decided": "d-rx-query"
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "phase": "review"
+                }
+              }
+            ]
+          },
+          "refusal": {
+            "zh-CN": "未签发：先阅读并回应药房的审方意见；复诊时血钾已降到3.3，不能再把甘草加回处方。",
+            "en": "Not signed: read and answer the dispensary's query first; and at the review, with his potassium down to 3.3, liquorice cannot go back into the prescription."
+          }
         }
-      },
-      "harm": {
-        "zh-CN": "没有已签发的第3版可以调剂。",
-        "en": "There is no signed version 3 to fill."
-      },
-      "response": {
-        "zh-CN": "药房按第3版（不含甘草）调剂了28包，收回剩余的第2版药包，标签核对一致。",
-        "en": "The dispensary fills 28 sachets from version 3 (no liquorice), takes back the version 2 sachets he has left, and checks the label against it."
-      }
+      ],
+      "review": [
+        {
+          "id": "liquorice-thiazide",
+          "kind": "interaction",
+          "products": [
+            "zhi-gan-cao"
+          ],
+          "minDose": 4,
+          "text": {
+            "zh-CN": "方中炙甘草6 g/日。患者63岁，服氢氯噻嗪（排钾利尿剂），今日血压148/88 mmHg，三个月前血钾3.5 mmol/L（偏低边缘）。甘草所含甘草酸可致假性醛固酮增多症（水钠潴留、失钾、血压升高），与噻嗪类利尿剂的失钾作用相加，风险随剂量与疗程增加。欧盟食品科学委员会（2003）建议甘草酸日常摄入不超过约100 mg，高血压等敏感人群可能更低；按产品不同，6 g炙甘草可接近或超过此量。建议去掉甘草，或减至3 g以下并安排血压与血钾监测；如维持原剂量，请书面说明理由。",
+            "en": "The formula has 炙甘草 (prepared liquorice) 6 g/day. The patient is 63 and takes hydrochlorothiazide (a potassium-losing diuretic); his blood pressure today is 148/88 mmHg and his potassium three months ago was 3.5 mmol/L (low-normal). The glycyrrhizic acid in liquorice can cause pseudo-aldosteronism (sodium and water retention, potassium loss, higher blood pressure), adding to the thiazide's potassium loss; the risk rises with dose and duration. The EU Scientific Committee on Food (2003) suggested regular intake of glycyrrhizic acid should not exceed about 100 mg a day, and sensitive people, such as those with high blood pressure, may react to less; depending on the product, 6 g of 炙甘草 can approach or exceed that. Suggest omitting the liquorice, or reducing it to 3 g or less with blood-pressure and potassium monitoring; if the dose is kept, please give the reason in writing."
+          }
+        }
+      ]
     }
   ],
   "objectives": [
@@ -2856,8 +3016,8 @@
         "en": "Plan"
       },
       "hint": {
-        "zh-CN": "药房对处方有意见时，看清楚，就这位病人的风险回答，回答落在新的处方版本上；之后再发药、写转介信、预约复诊。",
-        "en": "When the dispensary queries the prescription, read it, answer on this patient's risk, and put the answer into a new version; then supply, write the referral and book the review."
+        "zh-CN": "药房审方后对处方有意见时，在处方记录里看清楚，就这位病人的风险回答，回答落在新的处方版本上；药房按审核通过的现行版本发药，之后写转介信、预约复诊。",
+        "en": "When the dispensary's review queries the prescription, read it on the record, answer on this patient's risk, and put the answer into a new version; the dispensary supplies the current version once it is confirmed; then write the referral and book the review."
       },
       "completeWhen": {
         "all": [
@@ -2867,18 +3027,24 @@
           {
             "any": [
               {
-                "intervened": "rx-v2-omit",
-                "valid": true
+                "prescription": {
+                  "id": "herbal",
+                  "signed": "omit-liquorice"
+                }
               },
               {
-                "intervened": "rx-v2-reduce",
-                "valid": true
+                "prescription": {
+                  "id": "herbal",
+                  "signed": "reduce-liquorice"
+                }
               }
             ]
           },
           {
-            "intervened": "dispense",
-            "valid": true
+            "prescription": {
+              "id": "herbal",
+              "dispensed": true
+            }
           },
           {
             "intervened": "gp-letter",
@@ -2892,7 +3058,10 @@
       "waypoints": [
         {
           "unless": {
-            "read": "dispensary-query"
+            "prescription": {
+              "id": "herbal",
+              "acknowledged": true
+            }
           },
           "target": "records"
         },
@@ -2935,8 +3104,14 @@
                 "valid": true
               },
               {
-                "intervened": "dispense-v3",
-                "valid": true
+                "prescription": {
+                  "id": "herbal",
+                  "current": "omit-liquorice",
+                  "status": "dispensed",
+                  "versions": {
+                    "gte": 3
+                  }
+                }
               }
             ]
           }
@@ -3132,11 +3307,14 @@
         "en": "The dispensary has put version 1 on hold, objecting to the 6 g of 炙甘草. How do you respond?"
       },
       "requires": {
-        "read": "dispensary-query"
+        "prescription": {
+          "id": "herbal",
+          "acknowledged": true
+        }
       },
       "need": {
-        "zh-CN": "先看药房的审方意见。",
-        "en": "First read the dispensary's query."
+        "zh-CN": "先在处方记录里阅读药房的审方意见。",
+        "en": "First read the dispensary's review on the prescription record."
       },
       "options": [
         {
@@ -3436,12 +3614,16 @@
           {
             "any": [
               {
-                "intervened": "rx-v2-omit",
-                "valid": true
+                "prescription": {
+                  "id": "herbal",
+                  "signed": "omit-liquorice"
+                }
               },
               {
-                "intervened": "rx-v2-reduce",
-                "valid": true
+                "prescription": {
+                  "id": "herbal",
+                  "signed": "reduce-liquorice"
+                }
               }
             ]
           }
@@ -3605,8 +3787,14 @@
             "valid": true
           },
           {
-            "intervened": "dispense-v3",
-            "valid": true
+            "prescription": {
+              "id": "herbal",
+              "current": "omit-liquorice",
+              "status": "dispensed",
+              "versions": {
+                "gte": 3
+              }
+            }
           }
         ]
       },
@@ -3661,15 +3849,14 @@
     {
       "role": "pharmacist",
       "name": {
-        "zh-CN": "蔡女士（中药调剂）",
-        "en": "Ms Chua (TCM dispensing)"
+        "zh-CN": "林先生（中药调剂）",
+        "en": "Mr Lim (TCM dispensing)"
       },
       "knowledge": {
         "zh-CN": "提出审方意见的调剂员。可说明甘草酸致假性醛固酮增多症的机制（水钠潴留、失钾、血压升高）、与噻嗪类利尿剂的相加作用、风险与剂量和疗程有关；香砂六君子汤中甘草只起调和作用；市售凉茶（如廿四味）与甘草梅等零食常含甘草。只就学员已得到的资料说明，不透露复诊结果。",
         "en": "The dispenser who raised the query. Can explain how glycyrrhizic acid causes pseudo-aldosteronism (sodium and water retention, potassium loss, higher blood pressure), that it adds to a thiazide's effect, and that the risk depends on dose and duration; that liquorice only harmonises in Xiang Sha Liu Jun Zi Tang; and that commercial herbal teas (such as 廿四味) and snacks such as liquorice plums often contain liquorice. Explains only what the learner already has, and does not reveal the review's results."
       },
       "interprets": [
-        "dispensary-query",
         "polyclinic-results"
       ],
       "corrections": [
@@ -3734,7 +3921,6 @@
         "en": "A senior registered TCM physician supervising the learner. Sees a dispensary query as a safety net: the answer gives patient-specific reasons and becomes a new prescription version. Does not make the learner's decisions."
       },
       "interprets": [
-        "dispensary-query",
         "endoscopy-report"
       ]
     },
@@ -3857,22 +4043,28 @@
       "id": "g-version-refused",
       "verdict": "complication",
       "label": {
-        "zh-CN": "在回应审方意见之前、已有一个有效第2版时，或无需第3版时，尝试签发处方版本（已被拒绝）",
-        "en": "A prescription version attempted before the query was answered, while another version 2 was active, or when no version 3 was needed (refused)"
+        "zh-CN": "在阅读并回应审方意见之前，或复诊时想把甘草加回处方，尝试签发新的处方版本（已被拒绝并记录）",
+        "en": "A new prescription version attempted before the query was read and answered, or liquorice put back into it at the review (refused and recorded)"
       },
       "when": {
         "any": [
           {
-            "intervened": "rx-v2-omit",
-            "valid": false
+            "prescription": {
+              "id": "herbal",
+              "refused": {
+                "op": "submit",
+                "formulation": "omit-liquorice"
+              }
+            }
           },
           {
-            "intervened": "rx-v2-reduce",
-            "valid": false
-          },
-          {
-            "intervened": "rx-v3-omit",
-            "valid": false
+            "prescription": {
+              "id": "herbal",
+              "refused": {
+                "op": "submit",
+                "formulation": "reduce-liquorice"
+              }
+            }
           }
         ]
       }
@@ -3886,18 +4078,6 @@
       },
       "when": {
         "intervened": "continue-v2",
-        "valid": false
-      }
-    },
-    {
-      "id": "g-open-query-intercepted",
-      "verdict": "complication",
-      "label": {
-        "zh-CN": "试图按有未解决审方意见的处方版本发药（已被版本核对拦截）",
-        "en": "Supply attempted from a prescription version with an open query (intercepted by the version check)"
-      },
-      "when": {
-        "intervened": "dispense",
         "valid": false
       }
     }
@@ -4060,17 +4240,32 @@
       "interventionId": "explain-consent"
     },
     {
-      "type": "intervene",
-      "interventionId": "rx-v1"
+      "type": "prescription",
+      "prescription": {
+        "op": "submit",
+        "prescription": "herbal",
+        "formulation": "full",
+        "key": "ref-v1",
+        "by": "learner"
+      }
     },
     {
-      "type": "order",
-      "investigationId": "dispensary-query"
+      "type": "prescription",
+      "prescription": {
+        "op": "review",
+        "prescription": "herbal",
+        "version": 1,
+        "by": "dispensary.dispenser"
+      }
     },
     {
-      "type": "read",
-      "investigationId": "dispensary-query",
-      "phase": "consult"
+      "type": "prescription",
+      "prescription": {
+        "op": "acknowledge",
+        "prescription": "herbal",
+        "version": 1,
+        "by": "learner"
+      }
     },
     {
       "type": "answer",
@@ -4080,12 +4275,33 @@
       ]
     },
     {
-      "type": "intervene",
-      "interventionId": "rx-v2-omit"
+      "type": "prescription",
+      "prescription": {
+        "op": "submit",
+        "prescription": "herbal",
+        "formulation": "omit-liquorice",
+        "key": "ref-v2",
+        "by": "learner"
+      }
     },
     {
-      "type": "intervene",
-      "interventionId": "dispense"
+      "type": "prescription",
+      "prescription": {
+        "op": "review",
+        "prescription": "herbal",
+        "version": 2,
+        "by": "dispensary.dispenser"
+      }
+    },
+    {
+      "type": "prescription",
+      "prescription": {
+        "op": "dispense",
+        "prescription": "herbal",
+        "version": 2,
+        "key": "ref-supply",
+        "by": "dispensary.dispenser"
+      }
     },
     {
       "type": "intervene",
@@ -4427,21 +4643,19 @@
       "acceptablePathways": [
         {
           "id": "omit-liquorice",
-          "decisionPoint": "dispensary-query",
-          "interventions": [
-            "rx-v2-omit",
-            "dispense"
-          ],
+          "decisionPoint": "dispensary-review",
+          "prescription": {
+            "herbal": "omit-liquorice"
+          },
           "rationale": "Version 2 without 炙甘草, which only harmonises in this formula."
         },
         {
           "id": "reduce-liquorice",
-          "decisionPoint": "dispensary-query",
-          "interventions": [
-            "rx-v2-reduce",
-            "dispense"
-          ],
-          "rationale": "Version 2 with 炙甘草 3 g and blood-pressure and potassium monitoring written on it."
+          "decisionPoint": "dispensary-review",
+          "prescription": {
+            "herbal": "reduce-liquorice"
+          },
+          "rationale": "Version 2 with 炙甘草 3 g and blood-pressure and potassium monitoring written on it; at review, a version 3 without it."
         }
       ],
       "unacceptable": [

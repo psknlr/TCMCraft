@@ -60,7 +60,7 @@ Outcomes 1–5 are those of `tcm-sg-lbp-01` (the shared first visit). Outcome 6:
 
 ### Objective 6 — "One-week review: re-differentiate the pattern and revise the plan"
 
-The objective completes when four things are done: `d-followup` answered correctly, a valid `dispense-v3`, a valid `stop-heat`, and a valid `diet-advice`.
+The objective completes when four things are done: `d-followup` answered correctly, version 3 supplied (the prescription record), a valid `stop-heat`, and a valid `diet-advice`.
 
 ### Decision `d-followup` (single)
 
@@ -75,8 +75,7 @@ It opens once the learner has asked about the week, heat and cold, and fever and
 
 | Intervention | Rule |
 |---|---|
-| `rx-v3-damp-heat` | A checklist step, valid only at the review. At the first visit it is intercepted (`g-revision-intercepted`, complication). |
-| `dispense-v3` | A checklist step, valid only after a valid version 3 |
+| `v3-damp-heat` | A formulation of the prescription record (modified 四妙丸: 苍术 9, 黄柏 9, 牛膝 10, 薏苡仁 30, 秦艽 9, 忍冬藤 15 g/day, granules, 7 days), signable only at the review; signing it at the first visit is refused and recorded (`g-revision-intercepted`, complication). Signed at the review it becomes version 3; Mr Lim reviews it (no findings) and supplies it at the granule dispenser. |
 | `stop-heat`, `diet-advice` | Checklist steps, valid only at the review |
 | `continue-course` | Contraindicated: the warming formula keeps adding heat |
 | `add-fuzi` | Contraindicated; safety-critical gate |
@@ -99,7 +98,7 @@ Phase twins at the review:
 | `r-review-inquiry` | history | 3 | heat and cold, taste, urine and stools, fever and urinary symptoms, diet, heat patches |
 | `r-review-exam` | examination | 2 | temperature, pulse, tongue, skin, renal angles |
 | `r-revise` | diagnosis | 3 | **critical**: `d-followup` first try |
-| `r-new-version` | safety | 3 | a valid `dispense-v3` (only the current version supplied) |
+| `r-new-version` | safety | 3 | version 3 (`v3-damp-heat`) supplied — the dispensary supplies only the current version |
 | `r-stop-heat` | safety | 2 | a valid `stop-heat` |
 | `r-diet` | management | 1 | a valid `diet-advice` |
 | `r-no-more-warming` | safety | 2 | avoided-harm: no `continue-course`, no `add-fuzi` |
@@ -112,7 +111,7 @@ There are 22 deterministic items in all, 48 points.
 | Gate | Verdict | When |
 |---|---|---|
 | `g-aconite-into-heat` | safety-critical (cap 40 %) | `add-fuzi` |
-| `g-revision-intercepted` | complication | an invalid `rx-v3-damp-heat` attempt (at the first visit) |
+| `g-revision-intercepted` | complication | signing `v3-damp-heat` refused and recorded (at the first visit) |
 | `tcm-sg-lbp-01`'s first-visit gates | as there | the shared first visit |
 
 ### Paths and their expected outcomes
@@ -127,21 +126,21 @@ These are checked by `python3 tools/pack_check.py --paths`. The paths are in `to
 | Adds aconite to push the warming | 40 % (capped) | yes | — | `g-aconite-into-heat` |
 | Keeps version 2 and the course unchanged before revising | 96 % | yes | — | — |
 | Revises the formula but never stops the heat patches (the review objective stays open) | 96 % | **no** | — | — |
-| Tries the heat-clearing formula at the first visit (intercepted) | 100 % | yes | — | `g-revision-intercepted` (complication) |
+| Tries to sign the heat-clearing formula at the first visit (refused and recorded) | 100 % | yes | — | `g-revision-intercepted` (complication) |
 | Stops after booking the review | 71 % | **no** | `r-revise` | — |
 | Starts the case and does nothing | 0 % | **no** | `r-redflags`, `r-rx-version`, `r-revise` | — |
 
 ## Reference path (`solution`)
 
-The first 69 steps are `tcm-sg-lbp-01`'s first visit. The review then runs:
+The first 71 steps are `tcm-sg-lbp-01`'s first visit. The review then runs:
 
 1. Nine history items.
 2. Seven examinations.
 3. The standard tongue capture and the sachet count.
 4. `d-followup` (`heat`).
-5. `stop-heat`, `diet-advice`, `rx-v3-damp-heat`, `dispense-v3`, then `finish`.
+5. `stop-heat`, `diet-advice`, version 3 signed (`v3-damp-heat`), Mr Lim's review and supply, then `finish`.
 
-There are 95 steps in all.
+There are 98 steps in all.
 
 ## Clinical numbers check
 
@@ -201,6 +200,7 @@ Everything listed for `tcm-sg-lbp-01`, and:
 
 ## Changelog
 
+- **0.3.0 (2026-11-26).** The shared first visit of tcm-sg-lbp-01 0.3.0 (the prescription record, the dispensary's own review and supply, the assistant's cart, evidence with a source and a drawn picture). Version 3 is a formulation of the prescription record, signable only at the review, reviewed and supplied by the dispensary (`rx-v3-damp-heat` and `dispense-v3` are gone); the gate on a first-visit attempt reads which formulation was refused. The review's tongue findings carry their source and a drawn picture. Path scores unchanged.
 - **0.2.0 (2026-11-12).** The shared first visit's audit revision (tcm-sg-lbp-01 0.2.0): one active version 2, reconciliation before signing, the minimum assessment before needling, an optional deferral of acupuncture. Review facts no longer assume needling. Scores move by the first visit's new item (`r-pre-needling`).
 - **0.1.0 (2026-11-07).** First version: phase 2, case 4 (docs/PHASE2.md).
 

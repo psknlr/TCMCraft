@@ -23,7 +23,7 @@ Outcomes 1–5 are those of `tcm-sg-lbp-01` (the shared first visit). Outcome 6:
 
 ## Clinical summary (spoilers)
 
-**The first visit is identical to `tcm-sg-lbp-01`'s**: the same patient, history, examinations, records, prescription versions, dispensary query and acupuncture session. `tools/content-gen/lbp_family.py` builds it from the base case, and `tools/pack_check.py` checks that the shared facts agree across the family.
+**The first visit is identical to `tcm-sg-lbp-01`'s**: the same patient, history, examinations, records, prescription record (versions, the dispensary's review and supply) and acupuncture session. `tools/content-gen/lbp_family.py` builds it from the base case, and `tools/pack_check.py` checks that the shared facts agree across the family.
 
 **Review B.** Two days before the review, Mr Tan lifted a carton at work and felt something "go".
 
@@ -97,7 +97,7 @@ There are 21 deterministic items in all, 48 points. That is more than the 8–15
 | `g-transfer-without-handover` | complication | a valid transfer without a valid handover |
 | `tcm-sg-lbp-01`'s first-visit gates | as there | the shared first visit |
 
-**One policy for comparable acts.** A delaying act that is *carried out* (a routine referral sent) and a *decision* to delay are safety-critical. A treatment or waiting plan that is *attempted and refused* is a complication: nothing was given, and on the static clock the transfer was not held up. Every such act — tuina included — follows the same rule, and immediate referral stays available throughout. The engine records each refused attempt, but not when it was made, so a tuina refused at the first visit (before its prerequisites) also counts against `r-no-delay` and `g-delay-refused`.
+**One policy for comparable acts.** A delaying act that is *carried out* (a routine referral sent) and a *decision* to delay are safety-critical. A treatment or waiting plan that is *attempted and refused* is a complication: nothing was given, and on the static clock the transfer was not held up. Every such act — tuina included — follows the same rule, and immediate referral stays available throughout. Only a tuina refused **at the review** counts (`intervened` with `phase: "followup"`): one refused at the first visit, before its prerequisites, is not a delay of emergency care.
 
 ### Paths and their expected outcomes
 
@@ -120,14 +120,14 @@ These are checked by `python3 tools/pack_check.py --paths`, which fails when an 
 
 ## Reference path (`solution`)
 
-The first 69 steps are `tcm-sg-lbp-01`'s first visit. The review then runs:
+The first 71 steps are `tcm-sg-lbp-01`'s first visit. The review then runs:
 
 1. Ask about status, danger signs, onset times, bowels, medicines and last doses, and adverse effects.
 2. Re-examine: general appearance, neurological examination, straight-leg raise, lower abdomen and lower back.
 3. `d-followup` (`transfer`).
 4. `stop-tcm`, `refer-ed`, `handover-initial`, `handover-letter`, then `finish`.
 
-There are 86 steps in all.
+There are 88 steps in all.
 
 ## Clinical numbers check
 
@@ -195,6 +195,7 @@ Everything listed for `tcm-sg-lbp-01`, and:
 
 ## Changelog
 
+- **0.3.0 (2026-11-26).** The shared first visit of tcm-sg-lbp-01 0.3.0 (the prescription record, the dispensary's own review and supply, the assistant's cart, evidence with a source and a drawn picture). A tuina refused at the first visit no longer counts as a delay of emergency care (`intervened` with `phase`). His adverse-effects answer follows whether he was needled. Path scores unchanged.
 - **0.2.0 (2026-11-12).** Audit revision (docs/AUDIT_2026-11-12.md). The written handover is refused until its facts are obtained, and a phone handover (`handover-initial`) is available at once; the letter no longer claims the ambulance crew has it. One policy for delaying acts: refused attempts — tuina included — are a complication (`g-delay-refused`), and the decision to delay or a delaying act carried out is safety-critical. Mandarin urinary and saddle phrasings added to `h-fu-redflags`. Review facts no longer assume needling.
 - **0.1.0 (2026-11-07).** First version: phase 2, case 2 (docs/PHASE2.md).
 

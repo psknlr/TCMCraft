@@ -210,6 +210,8 @@
     }
   ],
   "capabilities": [
+    "tcm-dispensing",
+    "decoction",
     "medications",
     "records"
   ],

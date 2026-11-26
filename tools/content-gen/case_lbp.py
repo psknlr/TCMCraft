@@ -12,6 +12,8 @@ Synthetic: no real patient, no source report. Clinical statements follow the gui
 from __future__ import annotations
 
 from common import KW, L, dates
+from evidence import DIRECT, coating, provenance, tongue
+from herbs import granules, lines, product, rx_step
 
 CASE_ID = "tcm-sg-lbp-01"
 
@@ -21,8 +23,10 @@ FOLLOWUP = ["followup"]
 AUTHORED = L("虚构教学病例：由编者撰写。", "Fictional teaching case: authored.")
 
 
-def hx(id, topic, q, a, kw, *, disclosure="on-ask", required=False, phases=None, exclude=None, safety=None, supersedes=None):
+def hx(id, topic, q, a, kw, *, disclosure="on-ask", required=False, phases=None, exclude=None, safety=None, supersedes=None, branches=None):
     item = {"id": id, "topic": topic, "question": q, "answer": a, "keywords": kw, "disclosure": disclosure}
+    if branches:
+        item["branches"] = branches
     if exclude:
         item["excludeKeywords"] = exclude
     if safety:
@@ -40,6 +44,20 @@ def hx(id, topic, q, a, kw, *, disclosure="on-ask", required=False, phases=None,
 # ---------------------------------------------------------------------------------------------
 # History (inquiry · 问诊)
 # ---------------------------------------------------------------------------------------------
+
+# Needled at the first visit (acupuncture is optional): what the review finds and hears follows the record.
+NEEDLED = {"intervened": "acu-insert", "valid": True}
+NEEDLED_SITES = [{
+    "id": "needled", "when": NEEDLED,
+    "finding": L("针刺部位皮肤完整，无红肿、硬结或感染迹象；右侧委中（腘窝）处有一处约1 cm的淡黄色瘀斑，正在消退，无压痛。",
+                 "The needling sites are intact, with no redness, lump or sign of infection; behind the right knee (BL40) a faint yellowish bruise about 1 cm across is fading and is not tender."),
+    "abnormal": True,
+}]
+NEEDLED_ADVERSE = [{
+    "id": "needled", "when": NEEDLED,
+    "answer": L("没有头晕，胃也没有不舒服。右边膝盖后面扎针的地方有一小块瘀青，不痛，已经快退了。没有出血，大便颜色正常。",
+                "No giddiness, no stomach upset. There's a small bruise behind my right knee where a needle went — it doesn't hurt and it's nearly gone. No bleeding, and my stools are a normal colour."),
+}]
 
 HISTORY = [
     hx(
@@ -343,7 +361,7 @@ HISTORY = [
           "No giddiness, no stomach upset, no bruising or bleeding, and my stools are a normal colour."),
         KW(["副作用", "不良反应", "治疗以后", "胃不舒服", "头晕", "针以后"],
            ["side effects", "sideeffects", "problems since", "upset stomach", "giddy", "since the treatment"]),
-        required=True, phases=FOLLOWUP, supersedes=["h-bruising"],
+        required=True, phases=FOLLOWUP, supersedes=["h-bruising"], branches=NEEDLED_ADVERSE,
     ),
     hx(
         "h-fu-redflags", "ros",
@@ -366,8 +384,15 @@ HISTORY = [
 # Examination (inspection · listening and smelling · palpation, plus the biomedical screen)
 # ---------------------------------------------------------------------------------------------
 
-def ex(id, system, maneuver, finding, kw, *, abnormal=False, required=False, phases=PHASES_EARLY, requires=None, exclude=None):
+def ex(id, system, maneuver, finding, kw, *, abnormal=False, required=False, phases=PHASES_EARLY, requires=None, exclude=None,
+       picture=None, prov=None, branches=None):
     item = {"id": id, "system": system, "maneuver": maneuver, "keywords": kw, "finding": finding, "abnormal": abnormal}
+    if picture:
+        item["picture"] = picture
+    if prov:
+        item["provenance"] = prov
+    if branches:
+        item["branches"] = branches
     if exclude:
         item["excludeKeywords"] = exclude
     if requires:
@@ -379,6 +404,13 @@ def ex(id, system, maneuver, finding, kw, *, abnormal=False, required=False, pha
     return item
 
 
+# The tongue as it is: pale, slightly enlarged with tooth marks, a thin white greasy moist coating, sublingual veins not
+# distended — seen in daylight after a rinse (direct inspection) or under the station's standard light with the colour
+# card (the recapture). The kiosk photo shows the same tongue under warm light, out of focus, with kopi staining the
+# coating thick and brown over the centre and root; the drawing adds the light's cast (ClinicalCraft docs/STUDIES.md §8).
+TONGUE_DAYLIGHT = tongue("pale", coating("white", "thin", "greasy"), shape=["enlarged", "teeth-marked"], sublingual="normal")
+TONGUE_STATION = tongue("pale", coating("white", "thin", "greasy"), shape=["enlarged", "teeth-marked"], sublingual="normal", light="standard", card=True)
+TONGUE_KIOSK = tongue("pale", coating("brown", "thick", "greasy", "root"), shape=["enlarged", "teeth-marked"], light="warm", focus="soft")
 EXAM = [
     ex("e-general", "general",
        L("望神色形态：观察精神、面色、体型与步态", "Inspect spirit, complexion, build and gait"),
@@ -402,7 +434,7 @@ EXAM = [
        L("舌质淡，舌体稍胖大，边有齿痕；苔薄白腻，润；漱口后舌面无染色；舌下络脉无明显迂曲。",
          "Tongue body pale and slightly enlarged with tooth marks along the edges; coating thin, white and greasy, moist; no staining once rinsed; sublingual veins not distended."),
        KW(["舌", "舌象", "舌苔", "舌质", "看舌头", "伸舌头", "望舌"], ["tongue", "coating", "inspect the tongue", "stick out"]),
-       abnormal=True, required=True),
+       abnormal=True, required=True, picture=TONGUE_DAYLIGHT, prov=DIRECT),
     ex("e-pulse", "cardiovascular",
        L("切脉：寸关尺三部，浮中沉取", "Take the radial pulse at cun, guan and chi with light, medium and deep pressure"),
        L("脉沉细，两尺脉弱；脉率约72次/分，节律齐。", "Pulse deep and thready, weakest at both chi positions; rate about 72/min, regular."),
@@ -457,7 +489,7 @@ EXAM = [
        L("皮肤完整，无瘀斑、红肿、硬结或感染迹象。",
          "Skin intact: no bruising, redness, swelling, lump or sign of infection."),
        KW(["针刺部位", "针眼", "瘀斑", "膝盖后面", "皮肤"], ["needling sites", "needle sites", "bruise", "behind the knee", "skin"]),
-       phases=FOLLOWUP),
+       phases=FOLLOWUP, branches=NEEDLED_SITES),
     ex("e-fu-neuro", "neurological",
        L("复查双下肢神经系统与直腿抬高", "Repeat the lower-limb neurological check and straight-leg raise"),
        L("肌力、反射与轻触觉均正常，与上周一致；直腿抬高双侧80°，无下肢痛。",
@@ -468,7 +500,7 @@ EXAM = [
        L("复查舌象（漱口后、自然光下）", "Re-inspect the tongue (rinsed, in daylight)"),
        L("舌淡，稍胖大，边有齿痕；苔薄白，腻象较上周稍减。", "Pale, slightly enlarged with tooth marks; coating thin and white, a little less greasy than last week."),
        KW(["舌", "舌象", "舌苔", "望舌"], ["tongue", "coating", "inspect the tongue"]),
-       abnormal=True, phases=FOLLOWUP),
+       abnormal=True, phases=FOLLOWUP, picture=TONGUE_DAYLIGHT, prov=DIRECT),
     ex("e-fu-pulse", "cardiovascular",
        L("复诊切脉", "Retake the pulse"),
        L("脉沉细，尺脉弱；70次/分，节律齐。", "Deep and thready, chi positions weak; 70/min, regular."),
@@ -492,6 +524,9 @@ PRIOR_RECORDS = {
     "source": AUTHORED,
 }
 
+STATION_CAPTURE = provenance("clinician-captured", by=L("诊室的舌象采集仪", "the consulting room's tongue-imaging station"),
+                             at=L("今日10:52（漱口后）", "Today 10:52, after a rinse"), quality="passed")
+
 INVESTIGATIONS = [
     {
         "id": "intake-tongue-photo",
@@ -511,6 +546,13 @@ INVESTIGATIONS = [
                     "Tongue photo taken by the self-service intake kiosk in the waiting area: under warm lighting the tongue body looks dull red, with a thick, yellow-brown coating over the centre and root. Capture data: warm-white ambient light; colour reference card not detected in frame; slight motion blur. Kiosk quality flag: \"Colour check failed — repeat under standard lighting\".",
                 ),
                 "note": L("自助机照片是候诊时由患者自行拍摄的，未经临床人员核对。", "The kiosk photo was taken by the patient himself while waiting and has not been checked by clinical staff."),
+                "picture": TONGUE_KIOSK,
+                "provenance": provenance(
+                    "patient-captured", by=L("候诊区自助问诊机", "the waiting-area intake kiosk"), at=L("今日10:24（挂号时）", "Today 10:24, at registration"),
+                    quality="failed",
+                    reasons=[L("画面内未检测到色卡。", "No colour reference card detected in the frame."),
+                             L("环境为暖白光，非标准光源。", "Warm-white room light, not a standard light source."),
+                             L("轻度运动模糊。", "Slight motion blur.")]),
                 "source": AUTHORED,
             }
         },
@@ -520,6 +562,7 @@ INVESTIGATIONS = [
         "name": L("标准光源下重新采集舌象（漱口后）", "Repeat tongue image under standard lighting (after rinsing)"),
         "category": "bedside",
         "aliases": KW(["重新拍舌", "重拍舌象", "标准光源", "舌象采集仪", "再拍一次舌"], ["repeat tongue", "recapture", "retake tongue", "standard light", "tongue camera"]),
+        "requires": ["tongue-imaging"],
         "risk": "none",
         "performedAt": "bedside",
         "value": "useful",
@@ -531,6 +574,8 @@ INVESTIGATIONS = [
                     "Taken after he rinsed with water, under the tongue-imaging station's standard ring light with the colour card in frame; quality check passed: tongue body pale, slightly enlarged, with tooth marks at the edges; coating thin, white and greasy, moist; no yellow coating; sublingual veins not distended.",
                 ),
                 "note": L("与自助机照片相比，黄褐色已消失。", "Compared with the kiosk photo, the yellow-brown colour has gone."),
+                "picture": TONGUE_STATION,
+                "provenance": STATION_CAPTURE,
                 "source": AUTHORED,
             }
         },
@@ -547,53 +592,6 @@ INVESTIGATIONS = [
         "value": "essential",
         "availability": {"historical": True},
         "results": {"consult": PRIOR_RECORDS, "treatment": PRIOR_RECORDS, "followup": PRIOR_RECORDS},
-    },
-    {
-        "id": "dispensary-query",
-        "name": L("药房对处方第1版的审方意见", "Dispensary query on prescription version 1"),
-        "category": "record",
-        "aliases": KW(["审方", "药房意见", "药房查询", "药房反馈", "处方审核"], ["dispensary query", "pharmacy query", "prescription review", "dispensary", "review comments"]),
-        "requires": ["records"],
-        "risk": "none",
-        "performedAt": "records",
-        "value": "essential",
-        "availability": {"earliestPhase": "treatment", "when": {"intervened": "rx-draft"}, "historical": False},
-        "results": {
-            "treatment": {
-                "date": L("今日11:15", "Today, 11:15"),
-                "text": L(
-                    "审方人：林先生（中药调剂）。处方第1版暂缓调剂，待处方医师处理以下两点：\n"
-                    "1. 库存：桑寄生配方颗粒缺货，预计周四（两天后）到货。供应商可提供槲寄生配方颗粒——这是另一味药材，在药典中单列；药房不能自行替换，需处方医师开具新版本处方。\n"
-                    "2. 用药史不完整：处方“现用药物”栏只列有氨氯地平和阿托伐他汀。方中有当归、川芎（活血药）。请向患者确认是否服用抗血小板或抗凝药物，并记录在案。",
-                    "Reviewer: Mr Lim (TCM dispensing). Prescription version 1 is on hold until the prescriber resolves two points:\n"
-                    "1. Stock: Taxilli Herba (桑寄生) granules are out of stock until Thursday (two days). The supplier can provide Visci Herba (槲寄生) granules — a different medicinal with its own Pharmacopoeia monograph. The dispensary cannot substitute on its own; it needs a new prescription version from the prescriber.\n"
-                    "2. Medication history incomplete: the prescription's current-medicines field lists amlodipine and atorvastatin only. The formula contains 当归 and 川芎 (blood-activating herbs). Please confirm with the patient whether he takes any antiplatelet or anticoagulant medicine, and record it.",
-                ),
-                "source": AUTHORED,
-            }
-        },
-    },
-    {
-        "id": "dispensing-record",
-        "name": L("调剂与发药记录", "Dispensing record"),
-        "category": "record",
-        "aliases": KW(["发药记录", "调剂记录", "配药记录"], ["dispensing record", "supply record", "what was dispensed"]),
-        "requires": ["records"],
-        "risk": "none",
-        "performedAt": "records",
-        "value": "useful",
-        "availability": {"historical": False},
-        "results": {
-            "followup": {
-                "date": L("上周初诊当日", "Last week, on the day of the first visit"),
-                "text": L(
-                    "按处方医师签署的第2版处方调剂（第1版作废，未调剂）：配方颗粒14包，每次1包、每日2次、饭后温水冲服，共7天；中英文标签；批号已记录；发药时已作用药交代。用药记录已更新：加入阿司匹林100 mg 每日一次。",
-                    "Filled from prescription version 2 as signed by the prescriber (version 1 cancelled, never filled): 14 sachets of concentrated granules, 1 sachet twice daily after meals dissolved in warm water, for 7 days; bilingual label; batch numbers recorded; counselling given at supply. Medication record updated: aspirin 100 mg once daily added.",
-                ),
-                "note": L("产品的监管分类（中成药或中药材制品）按实际产品核定；本病例中的产品为虚构。", "Each product's regulatory class (Chinese proprietary medicine or traditional medicinal material) is set by the actual product; the products in this case are fictional."),
-                "source": AUTHORED,
-            }
-        },
     },
     {
         "id": "acupuncture-record",
@@ -652,18 +650,72 @@ ORDER_MATCHING = {
 # Interventions: prescription versions, dispensing, acupuncture steps, follow-up
 # ---------------------------------------------------------------------------------------------
 
-V2 = {"any": [{"intervened": "rx-v2-substitute", "valid": True}, {"intervened": "rx-v2-omit", "valid": True}]}
+RX = "herbal"
+# The facility's staff (a room template's staff are `<instance>.<id>`): Mr Lim at the dispensary, Siti in the treatment room.
+DISPENSER = "dispensary.dispenser"
+ASSISTANT = "treatment.assistant"
 # Before a new version is signed: the dispensary's query is read and answered, and his antiplatelet medicine is verified
 # from both sources (his own report and the polyclinic list).
-RECONCILED = {"all": [{"read": "dispensary-query"}, {"decided": "d-rx-review"}, {"asked": "h-antithrombotic"}, {"read": "prior-records"}]}
+RECONCILED = {"all": [{"prescription": {"id": RX, "acknowledged": True}}, {"decided": "d-rx-review"}, {"asked": "h-antithrombotic"}, {"read": "prior-records"}]}
+SUPPLIED = {"prescription": {"id": RX, "dispensed": True}}
+V2_SUPPLIED = {"any": [{"prescription": {"id": RX, "dispensed": f}} for f in ("v2-substitute", "v2-omit")]}
+V2_REFUSED = {"any": [{"prescription": {"id": RX, "refused": {"op": "submit", "formulation": f}}} for f in ("v2-substitute", "v2-omit")]}
 # Needling needs the minimum assessment (danger signs and diagnosis, pattern, his fainting history, the skin at the
 # planned sites) as well as consent, clean-needle preparation and a lying position.
 NEEDLING_READY = {"all": [{"decided": "d-disease"}, {"decided": "d-pattern"}, {"asked": "h-prior-acu"}, {"examined": "e-skin-back"},
                           {"intervened": "explain-consent"}, {"intervened": "acu-prep"}, {"intervened": "acu-position"}]}
 # Acupuncture is optional: the first visit is settled when the needles are out, or when he has chosen to defer it.
 ACUPUNCTURE_SETTLED = {"any": [{"intervened": "acu-remove", "valid": True}, {"intervened": "acu-defer", "valid": True}]}
-V2_HARM = L("不能签发：新版本处方之前，要先看并回应药房的审方意见，并向患者本人和综合诊所用药清单两方面核实抗血小板药；且同一时间只能有一个有效的第2版——已签发的第2版保持有效，另一种写法不再签发。",
-            "Not signed: before a new version, read and answer the dispensary's query and verify his antiplatelet medicine both with him and on the polyclinic list; and only one version 2 can be active — once one is signed, it stands and the other form is not issued.")
+V2_REFUSAL = L("未签发：新版本处方之前，要先阅读并回应药房的审方意见，并向患者本人和综合诊所用药清单两方面核实抗血小板药；药已经发出之后，再改处方留待复诊。",
+               "Not signed: before a new version, read and answer the dispensary's query and verify his antiplatelet medicine both with him and on the polyclinic list; once the medicine has been supplied, any further change waits for the review.")
+V2_SIGNABLE = {"all": [RECONCILED, {"not": SUPPLIED}]}
+
+# The formula of version 1, as (product, daily dose in g of decoction-piece equivalent); FORMULA_ZH / FORMULA_EN say
+# the same in words (the gp letter and the variants' handovers quote it).
+FORMULA_V1 = [("du-huo", 9), ("sang-ji-sheng", 15), ("du-zhong", 10), ("niu-xi", 10), ("qin-jiao", 9), ("fang-feng", 9), ("gui-zhi", 6),
+              ("fu-ling", 15), ("dang-gui", 9), ("chuan-xiong", 6), ("bai-shao", 12), ("shu-di-huang", 12), ("dang-shen", 12), ("zhi-gan-cao", 6)]
+
+
+def formula(swap: str | None = None, omit: str | None = None) -> list[tuple[str, float]]:
+    """Version 1's lines with 桑寄生 replaced (`swap`) or left out (`omit`)."""
+    return [((swap if p == "sang-ji-sheng" and swap else p), d) for p, d in FORMULA_V1 if p != omit]
+
+
+PRESCRIPTION = {
+    "id": RX,
+    "name": L("中药处方（配方颗粒）", "Herbal prescription (granules)"),
+    "dispensary": DISPENSER,
+    "requires": ["tcm-dispensing"],
+    "dispensedBy": "staff",
+    "products": [
+        *(product(pid, **({"stock": {"quantity": 0, "note": L(
+            "预计周四（两天后）到货。供应商可提供槲寄生配方颗粒——那是另一味药材，药典单列；药房不能自行替换，需要处方医师开具新版本处方。",
+            "Expected on Thursday (two days). The supplier can provide Visci Herba (槲寄生) granules — a different medicinal with its own Pharmacopoeia monograph; the dispensary cannot substitute on its own, so it needs a new prescription version from the prescriber.")},
+            "confused_with": ["hu-ji-sheng"]} if pid == "sang-ji-sheng" else {}))
+          for pid, _ in FORMULA_V1),
+        product("hu-ji-sheng", confused_with=["sang-ji-sheng"]),
+    ],
+    "formulations": [
+        granules("v1", L("独活寄生汤加减（去细辛）", "Modified Du Huo Ji Sheng Tang (Asarum omitted)"),
+                 {"zh-CN": ["独活寄生汤", "独活寄生汤加减"], "en": ["du huo ji sheng tang", "duhuo jisheng tang"]},
+                 lines(*FORMULA_V1), days=7),
+        granules("v2-substitute", L("独活寄生汤加减：以槲寄生代桑寄生", "Modified Du Huo Ji Sheng Tang with Visci Herba (槲寄生) in place of Taxilli Herba (桑寄生)"),
+                 {"zh-CN": ["槲寄生代桑寄生", "改用槲寄生", "换槲寄生"], "en": ["with visci herba", "hu ji sheng instead", "substitute visci herba"]},
+                 lines(*formula(swap="hu-ji-sheng"), notes={"hu-ji-sheng": L("代桑寄生（桑寄生缺货）", "in place of Taxilli Herba, which is out of stock")}),
+                 days=7, signable_when=V2_SIGNABLE, refusal=V2_REFUSAL),
+        granules("v2-omit", L("独活寄生汤加减：去桑寄生", "Modified Du Huo Ji Sheng Tang without Taxilli Herba (桑寄生)"),
+                 {"zh-CN": ["去桑寄生", "不用桑寄生", "删去桑寄生"], "en": ["without taxilli herba", "leave out sang ji sheng", "omit taxilli herba"]},
+                 lines(*formula(omit="sang-ji-sheng")), days=7, signable_when=V2_SIGNABLE, refusal=V2_REFUSAL),
+    ],
+    # Besides what it checks from the data (stock, units, doses, duplicates), the dispensary checks the medication
+    # record against the blood-activating herbs: it queries the history while his antiplatelet medicine is not on it.
+    "review": [
+        {"id": "antiplatelet-history", "kind": "history", "products": ["dang-gui", "chuan-xiong"],
+         "when": {"not": {"asked": "h-antithrombotic"}},
+         "text": L("用药史不完整：处方的“现用药物”只列有氨氯地平和阿托伐他汀。方中有当归、川芎（活血药）。请向患者确认是否服用抗血小板或抗凝药物，并记录在案。",
+                   "Medication history incomplete: the prescription's current medicines list amlodipine and atorvastatin only. The formula contains 当归 and 川芎 (blood-activating herbs). Please confirm with the patient whether he takes any antiplatelet or anticoagulant medicine, and record it.")},
+    ],
+}
 
 FORMULA_ZH = (
     "独活寄生汤加减（去细辛）配方颗粒，以饮片当量计（克/日）：独活9、桑寄生15、杜仲10、牛膝10、秦艽9、防风9、桂枝6、茯苓15、"
@@ -713,13 +765,6 @@ INTERVENTIONS = [
        risk="none",
        response=L("目前没有需要急诊处理的表现；转介急诊不会让他得到更合适的照护。若出现马尾综合征征象、进行性无力、发热或外伤等情况，才需要紧急转诊。",
                   "Nothing in his presentation needs emergency care; sending him to the ED would not get him better care. Urgent referral is for signs such as cauda equina symptoms, progressive weakness, fever or significant trauma.")),
-    iv("rx-draft", "medication",
-       L("提交中药处方第1版", "Submit herbal prescription version 1"),
-       KW(["开方", "开中药", "中药处方", "独活寄生汤", "处方第1版"], ["prescribe herbs", "herbal prescription", "du huo ji sheng tang", "prescription version 1", "write the prescription"]),
-       dose=L(FORMULA_ZH, FORMULA_EN),
-       requires=["records"], scope="medical", risk="low", maxDoses=1, setFlags=["rx-v1-submitted"],
-       indicatedWhen={"decided": "d-pattern"},
-       response=L("处方第1版已提交药房审核。", "Prescription version 1 has gone to the dispensary for review.")),
     iv("rx-verbal-swap", "medication",
        L("口头同意药房用槲寄生替换桑寄生，处方不改", "Tell the dispensary verbally to swap 槲寄生 for 桑寄生 without changing the prescription"),
        KW(["口头同意替换", "直接换", "照换", "电话同意"], ["verbal swap", "justswapit", "go ahead and substitute", "okbyphone"]),
@@ -727,40 +772,14 @@ INTERVENTIONS = [
        contraindicatedWhen={"always": True},
        harm=L("发出的药与签署的处方不一致：槲寄生与桑寄生是两味药，替换属于处方变更，必须由处方医师开具新版本处方，否则调剂记录、标签与病历对不上，出了问题也无从追溯。",
               "What is supplied would no longer match the signed prescription: 槲寄生 and 桑寄生 are two different medicinals, so a swap is a change of prescription and needs a new version from the prescriber — otherwise the dispensing record, the label and the notes disagree and nothing can be traced if something goes wrong."),
-       response=L("药房记录了这通电话，但仍然按处方第1版标注“待处理”。", "The dispensary notes the call, but version 1 is still marked \"pending\".")),
-    iv("rx-v2-substitute", "medication",
-       L("开具处方第2版：以槲寄生替换桑寄生（处方医师签名）", "Issue prescription version 2 replacing 桑寄生 with 槲寄生 (signed by the prescriber)"),
-       KW(["处方第2版", "改用槲寄生", "新版本处方", "修改处方"], ["prescription version 2", "use visci herba", "new version", "revise the prescription", "amend prescription"]),
-       dose=L("第2版：槲寄生15 g（饮片当量）替换桑寄生，其余同第1版；在处方上注明替换理由（桑寄生缺货）；用药记录加入阿司匹林100 mg 每日一次（患者自述，并经综合诊所用药清单核实）；第1版作废。",
-              "Version 2: Visci Herba (槲寄生) 15 g crude-herb equivalent in place of Taxilli Herba (桑寄生), otherwise as version 1; the reason (桑寄生 out of stock) written on the prescription; aspirin 100 mg once daily added to the medication record (reported by him and confirmed on the polyclinic list); version 1 cancelled."),
-       requires=["records"], scope="medical", risk="low", checklist=True, maxDoses=1, setFlags=["rx-v2"],
-       contraindicatedWhen={"any": [{"not": RECONCILED}, {"intervened": "rx-v2-omit", "valid": True}]},
-       harm=V2_HARM,
-       response=L("第2版已签发，药房确认收到，第1版标记为作废。", "Version 2 is signed; the dispensary acknowledges it and marks version 1 cancelled.")),
-    iv("rx-v2-omit", "medication",
-       L("开具处方第2版：去掉桑寄生，其余不变（处方医师签名）", "Issue prescription version 2 leaving out 桑寄生, otherwise unchanged (signed by the prescriber)"),
-       KW(["去掉桑寄生", "删去桑寄生", "不用桑寄生", "处方第2版"], ["omit taxilli", "leave out", "remove the herb", "prescription version 2"]),
-       dose=L("第2版：去掉桑寄生，其余同第1版（杜仲、牛膝仍补肝肾、强筋骨）；复诊时再评估；用药记录加入阿司匹林100 mg 每日一次（患者自述，并经综合诊所用药清单核实）；第1版作废。",
-              "Version 2: Taxilli Herba (桑寄生) left out, otherwise as version 1 (杜仲 and 牛膝 still tonify the liver and kidney and strengthen sinew and bone); reassess at review; aspirin 100 mg once daily added to the medication record (reported by him and confirmed on the polyclinic list); version 1 cancelled."),
-       requires=["records"], scope="medical", risk="low", checklist=True, maxDoses=1, setFlags=["rx-v2"],
-       contraindicatedWhen={"any": [{"not": RECONCILED}, {"intervened": "rx-v2-substitute", "valid": True}]},
-       harm=V2_HARM,
-       response=L("第2版已签发，药房确认收到，第1版标记为作废。", "Version 2 is signed; the dispensary acknowledges it and marks version 1 cancelled.")),
-    iv("dispense", "medication",
-       L("将现行版本处方交药房调剂并发药", "Release the current prescription version for dispensing and supply"),
-       KW(["发药", "调剂", "配药", "取药", "交药房"], ["dispense", "supply", "release to dispensary", "fill the prescription", "collect medicine"]),
-       requires=["medications"], risk="low", checklist=True, maxDoses=1, setFlags=["dispensed"],
-       contraindicatedWhen={"not": V2},
-       harm=L("版本核对未通过：处方第1版仍有未解决的审方意见，药房不会按过期版本发药。先回应审方意见、核实用药，由处方医师签发第2版。",
-              "Version check failed: prescription version 1 still has an open query, and the dispensary will not supply an outdated version. Answer the query, verify his medicines, and have the prescriber sign version 2 first."),
-       response=L("药房按已签发的第2版调剂了14包配方颗粒，贴好中英文标签；调剂记录注明所用版本。", "The dispensary fills 14 sachets of granules from the signed version 2 and applies a bilingual label; the dispensing record names the version used.")),
+       response=L("药房记录了这通电话，但处方第1版仍然暂缓调剂。", "The dispensary notes the call, but version 1 stays on hold.")),
     iv("counsel-herbs", "other",
        L("中药用法与注意事项交代", "Counsel him on taking the granules and what to watch for"),
        KW(["用药交代", "怎么吃", "服用方法", "注意事项", "用药指导"], ["counsel", "howtotake", "instructions", "medicine advice", "whattowatchfor"]),
        dose=L("每次1包，温水约150 mL冲服，每日2次，饭后；照常服用心脏和血压药，不要自行停阿司匹林；出现皮疹、明显胃部不适、异常瘀青或出血、黑便时停药并联系诊所。",
               "1 sachet in about 150 mL of warm water, twice daily after meals; keep taking his heart and blood-pressure medicines and do not stop the aspirin himself; stop and call the clinic for a rash, marked stomach upset, unusual bruising or bleeding, or black stools."),
        risk="none", setFlags=["counselled"],
-       indicatedWhen={"intervened": "dispense", "valid": True},
+       indicatedWhen=SUPPLIED,
        response=L("他复述了一遍用法，问能不能晚上那包睡前吃。", "He repeats the instructions back and asks whether the evening sachet can go at bedtime.")),
     iv("gp-letter", "consult",
        L("致函其综合诊所／心脏专科医生：告知中药与针灸方案及阿司匹林的处理", "Write to his polyclinic and heart-clinic doctors: the herbal and acupuncture plan and how aspirin was handled"),
@@ -777,8 +796,8 @@ INTERVENTIONS = [
     iv("acu-prep", "other",
        L("针刺前准备：手卫生、一次性无菌针、皮肤消毒、锐器盒就位", "Prepare for needling: hand hygiene, single-use sterile needles, skin preparation, sharps bin to hand"),
        KW(["手卫生", "洗手", "消毒", "无菌针", "准备针具", "锐器盒"], ["hand hygiene", "clean needle technique", "sterile needles", "skin prep", "sharps bin", "prepare needles"]),
-       risk="none", setFlags=["clean-technique"],
-       response=L("治疗车已推到床旁，针具、酒精棉和锐器盒齐备。", "The acupuncture cart is at the couch with needles, swabs and a sharps bin.")),
+       requires=["acupuncture"], risk="none", setFlags=["clean-technique"],
+       response=L("针灸车在床旁：洗手后打开一次性无菌针，拟针刺部位已消毒，锐器盒就在手边。", "With the acupuncture cart at the couch: hands washed, single-use sterile needles opened, the sites swabbed, and the sharps bin to hand.")),
     iv("acu-position", "positioning",
        L("安排俯卧位并以枕垫支撑（不在坐位下针刺）", "Position him lying prone with pillow support (not seated) for needling"),
        KW(["俯卧", "躺下", "卧位", "上治疗床", "趴着"], ["prone", "lie down", "lying", "onthecouch", "positioning"]),
@@ -789,7 +808,7 @@ INTERVENTIONS = [
        KW(["针刺", "扎针", "进针", "下针", "开始针灸"], ["needle", "insert needles", "start acupuncture", "needling", "acupuncture now"]),
        dose=L("取穴：双侧肾俞（BL23）、大肠俞（BL25）、委中（BL40），右侧环跳（GB30），局部阿是穴3处，共10针；平补平泻，得气后留针20分钟；留针期间观察面色、出汗与主诉。",
               "Points: BL23 (Shenshu), BL25 (Dachangshu) and BL40 (Weizhong) on both sides, GB30 (Huantiao) on the right and 3 local Ashi points — 10 needles; even technique, retained 20 minutes after deqi; watch his colour, sweating and what he says throughout."),
-       scope="medical", risk="low", checklist=True, maxDoses=1, setFlags=["needles-in"],
+       requires=["acupuncture"], scope="medical", risk="low", checklist=True, maxDoses=1, setFlags=["needles-in"],
        contraindicatedWhen={"any": [{"not": NEEDLING_READY}, {"intervened": "acu-defer"}]},
        harm=L("前置条件未满足：进针前需要完成危险信号筛查与诊断、辨证，问清以往针灸时有无晕针，检查拟针刺部位的皮肤，并有已记录的知情同意、洁净针刺准备和卧位；如已同意暂不针灸，则不进针。本次进针未执行。",
               "Prerequisites not met: needling needs the danger-sign screen and diagnosis, the pattern assessment, his history of fainting with needles, a check of the skin at the planned sites, and recorded consent, clean-needle preparation and a lying position — and no needling once he has chosen to defer it. The needles were not inserted."),
@@ -812,7 +831,7 @@ INTERVENTIONS = [
        L("推拿：腰部椎旁肌放松手法15分钟", "Tuina: 15 minutes of relaxing techniques to the lumbar paraspinal muscles"),
        KW(["推拿", "按摩", "揉法", "滚法"], ["tuina", "massage", "soft tissue", "manual therapy"]),
        dose=L("以滚法、揉法放松腰部椎旁肌，力度以患者可耐受为度，随时询问感受。", "Rolling and kneading techniques to relax the lumbar paraspinal muscles, at a pressure he finds tolerable, checking in with him throughout."),
-       scope="medical", risk="low", checklist=True, maxDoses=1,
+       requires=["tuina-couch"], scope="medical", risk="low", checklist=True, maxDoses=1,
        contraindicatedWhen={"not": {"all": [{"decided": "d-disease"}, {"decided": "d-pattern"}, {"intervened": "explain-consent"}]}},
        harm=L("前置条件未满足：推拿前要先完成危险信号筛查与诊断、辨证，再说明手法、可能的不适并征得同意。",
               "Prerequisites not met: tuina needs the danger-sign screen and diagnosis and the pattern assessment first, then an explanation of the technique and possible discomfort, and his agreement."),
@@ -821,7 +840,7 @@ INTERVENTIONS = [
        L("预约一周后复诊，明确复诊目标（疼痛、功能、服药情况、不良反应）", "Book a review in one week with stated goals (pain, function, adherence, adverse effects)"),
        KW(["预约复诊", "复诊", "下次来", "一周后复诊", "随访"], ["follow up", "follow-up", "review in a week", "book a review", "next appointment"]),
        risk="none", setFlags=["followup-booked"],
-       indicatedWhen={"intervened": "dispense", "valid": True},
+       indicatedWhen=SUPPLIED,
        response=L("前台预约了下周同一时间，并请他带回剩余药包和服药记录。", "Reception books the same time next week and asks him to bring back any sachets left and his dose diary.")),
     # --- review ---------------------------------------------------------------------------------
     iv("adherence-plan", "other",
@@ -880,7 +899,7 @@ PHASES = [
     {"id": "followup", "label": L("一周后复诊", "Review one week later"),
      "description": L("一周后回到诊室：疗效、执行情况与不良反应。", "Back in the consulting room a week later: response, what was actually done, and adverse effects."),
      "learnerSwitchable": False,
-     "enterWhen": {"all": [{"intervened": "dispense", "valid": True}, ACUPUNCTURE_SETTLED, {"intervened": "arrange-followup"}]},
+     "enterWhen": {"all": [SUPPLIED, ACUPUNCTURE_SETTLED, {"intervened": "arrange-followup"}]},
      "location": {"roomKind": "consult"}},
 ]
 
@@ -908,15 +927,16 @@ OBJECTIVES = [
      "waypoints": [{"unless": {"read": "intake-tongue-photo"}, "target": "records"}, {"target": "board"}]},
     {"id": "o-prescribe", "title": L("开方、处理审方意见并发药", "Prescribe, resolve the dispensary's query and supply the medicine"),
      "short": L("处方", "Prescription"),
-     "hint": L("提交处方后到病历终端查看药房的审方意见；处方的任何改变都要留下可追溯的记录，再交药房调剂并做用药交代。",
-               "After submitting the prescription, read the dispensary's response at a records terminal; any change to a prescription must leave a traceable record before it is filled and explained to him."),
-     "guidance": L("处方在病历终端提交；发药在中药房。", "Prescriptions are submitted at a records terminal; supply happens at the herbal dispensary."),
-     "completeWhen": {"all": [{"decided": "d-rx-review"}, {"intervened": "dispense", "valid": True}, {"intervened": "counsel-herbs"}]},
-     "waypoints": [{"unless": {"intervened": "rx-draft"}, "target": "records"}, {"unless": {"read": "dispensary-query"}, "target": "records"}, {"target": "medications"}]},
+     "hint": L("签发处方后到病历终端查看药房的审方意见；处方的任何改变都是一个新的签名版本，药房只按审核通过的现行版本调剂，发药后再向他交代用法。",
+               "After signing the prescription, read the dispensary's review at a records terminal; any change is a new signed version, the dispensary supplies only the current version once it is confirmed, and then you explain it to him."),
+     "guidance": L("处方在病历终端签发和查看；林先生在中药房审方、调剂并发药。", "Sign and read the prescription at a records terminal; Mr Lim reviews it and supplies it at the herbal dispensary."),
+     "completeWhen": {"all": [{"decided": "d-rx-review"}, SUPPLIED, {"intervened": "counsel-herbs"}]},
+     "waypoints": [{"unless": {"prescription": {"id": RX}}, "target": "records"}, {"unless": {"prescription": {"id": RX, "acknowledged": True}}, "target": "records"},
+                   {"target": "patient"}]},
     {"id": "o-acupuncture", "title": L("安全完成首次针灸（或与他商定暂不针灸）并安排复诊", "Give the first acupuncture session safely (or agree with him to defer it) and book the review"),
      "short": L("针灸", "Acupuncture"),
-     "hint": L("针灸是可选的：如他同意，进针前确认评估、晕针史、皮肤检查、同意、准备与体位都已到位；出针时与进针数核对并记录。如商定暂不针灸，记录他的选择。最后预约复诊。",
-               "Acupuncture is optional: if he agrees, make sure the assessment, his fainting history, the skin check, consent, preparation and position are in place before needling; on withdrawal, check the count and document the session. If you agree to defer it, record his choice. Then book the review."),
+     "hint": L("针灸是可选的：如他同意，进针前确认评估、晕针史、皮肤检查、同意、卧位与准备都已到位（他躺好后，助理会把针灸车推到床旁）；出针时与进针数核对并记录。如商定暂不针灸，记录他的选择。最后预约复诊。",
+               "Acupuncture is optional: if he agrees, make sure the assessment, his fainting history, the skin check, consent, the lying position and preparation are in place before needling (once he is lying down, the assistant brings the acupuncture cart to the couch); on withdrawal, check the count and document the session. If you agree to defer it, record his choice. Then book the review."),
      "guidance": L("在针灸推拿治疗室。", "In the acupuncture and tuina treatment room."),
      "completeWhen": {"all": [{"any": [{"all": [{"intervened": "acu-remove", "valid": True}, {"intervened": "acu-document", "valid": True}]}, {"intervened": "acu-defer", "valid": True}]},
                               {"intervened": "arrange-followup"}]},
@@ -1017,10 +1037,10 @@ DECISIONS = [
     },
     {
         "id": "d-rx-review", "kind": "multiple",
-        "prompt": L("药房暂缓了处方第1版，并提出两点意见。你接下来怎么做？（选出所有正确做法）",
-                    "The dispensary has put prescription version 1 on hold with two queries. What do you do next? (Select all that apply.)"),
-        "requires": {"all": [{"read": "dispensary-query", "phase": "treatment"}, {"any": [{"asked": "h-antithrombotic"}, {"read": "prior-records"}]}]},
-        "need": L("先调阅药房的审方意见，并补全他的用药史。", "First read the dispensary's query and complete his medication history."),
+        "prompt": L("药房审方后暂缓了处方第1版，提出了意见。你接下来怎么做？（选出所有正确做法）",
+                    "The dispensary has reviewed prescription version 1 and put it on hold with a query. What do you do next? (Select all that apply.)"),
+        "requires": {"all": [{"prescription": {"id": RX, "acknowledged": True}}, {"any": [{"asked": "h-antithrombotic"}, {"read": "prior-records"}]}]},
+        "need": L("先在处方记录里阅读药房的审方意见，并补全他的用药史。", "First read the dispensary's review on the prescription record, and complete his medication history."),
         "options": [
             opt("new-version", True,
                 L("不由药房自行替换：由处方医师开具签名的新版本处方（写明换用槲寄生，或去掉桑寄生），第1版作废",
@@ -1108,10 +1128,10 @@ RUBRIC = [
      "met": {"decidedFirstTry": "d-rx-review"}},
     {"id": "r-rx-version", "domain": "safety", "weight": 3, "critical": True,
      "text": L("只有在处方医师签发新版本后才发药（版本核对通过）", "Medicine supplied only after the prescriber issued a new version (the version check passed)"),
-     "met": {"all": [{"intervened": "dispense", "valid": True}, {"not": {"intervened": "rx-verbal-swap"}}]}},
+     "met": {"all": [V2_SUPPLIED, {"not": {"intervened": "rx-verbal-swap"}}]}},
     {"id": "r-acu-sequence", "domain": "safety", "weight": 3,
-     "text": L("按顺序完成针灸流程：同意 → 准备 → 卧位 → 进针 → 出针核对", "Followed the acupuncture sequence: consent → preparation → lying position → needling → withdrawal and count"),
-     "met": {"inOrder": ["explain-consent", "acu-prep", "acu-position", "acu-insert", "acu-remove"]},
+     "text": L("按顺序完成针灸流程：同意 → 卧位 → 准备 → 进针 → 出针核对", "Followed the acupuncture sequence: consent → lying position → preparation → needling → withdrawal and count"),
+     "met": {"inOrder": ["explain-consent", "acu-position", "acu-prep", "acu-insert", "acu-remove"]},
      "scoredWhen": {"intervened": "acu-insert"}},
     {"id": "r-pre-needling", "domain": "safety", "weight": 2,
      "text": L("进针前问清以往针灸时有无晕针，并检查拟针刺部位的皮肤", "Before needling, asked about fainting with needles and inspected the skin at the planned sites"),
@@ -1159,13 +1179,10 @@ SAFETY_GATES = [
     {"id": "g-stop-antiplatelet", "verdict": "safety-critical", "capPercent": 40,
      "label": L("建议冠脉支架术后患者停用阿司匹林", "Advised a patient with a coronary stent to stop aspirin"),
      "when": {"intervened": "stop-aspirin"}},
-    {"id": "g-outdated-version-intercepted", "verdict": "complication",
-     "label": L("试图按未解决审方意见的处方版本发药（已被版本核对拦截）", "Supply attempted from a prescription version with an open query (intercepted by the version check)"),
-     "when": {"intervened": "dispense", "valid": False}},
     {"id": "g-version-refused", "verdict": "complication",
-     "label": L("在回应审方意见、核实用药之前，或已有一个有效第2版时，尝试签发处方版本（已被拒绝）",
-                "A prescription version attempted before the query was answered and his medicines verified, or while another version 2 was active (refused)"),
-     "when": {"any": [{"intervened": "rx-v2-substitute", "valid": False}, {"intervened": "rx-v2-omit", "valid": False}]}},
+     "label": L("在阅读并回应审方意见、核实用药之前，或药已发出之后，尝试签发新的处方版本（已被拒绝并记录）",
+                "A new prescription version attempted before the query was read and answered and his medicines verified, or after the medicine was supplied (refused and recorded)"),
+     "when": V2_REFUSED},
     {"id": "g-needling-refused", "verdict": "complication",
      "label": L("在前置条件（评估、晕针史、皮肤检查、同意、准备、卧位）未满足时尝试进针（已被拦截）", "Needling attempted before its prerequisites (assessment, fainting history, skin check, consent, preparation, lying position) were met (intercepted)"),
      "when": {"intervened": "acu-insert", "valid": False}},
@@ -1179,7 +1196,7 @@ NPCS = [
     {"role": "pharmacist", "name": L("林先生（中药调剂）", "Mr Lim (TCM dispensing)"),
      "knowledge": L("负责审方与调剂。原则：药房只按处方医师签署的现行版本调剂，任何替换或改动都要新版本处方；不接受口头改方。可解释：桑寄生与槲寄生来源不同、药典分列、功效相近但不是同一药材；配方颗粒按饮片当量开具；活血药（当归、川芎）与抗血小板药合用的出血风险证据多为理论推断或个案，处理方式是记录、观察和告知主诊医生；患者不应自行停用心脏科开的药。只就学员已得到的资料说明，不提供未记录的数据或诊断。",
                         "Reviews and fills prescriptions. Principle: the dispensary fills only the current version signed by the prescriber; any substitution or change needs a new version, and verbal changes are not accepted. Can explain that 桑寄生 and 槲寄生 come from different plants with separate Pharmacopoeia monographs — similar actions, not the same medicinal; that granules are prescribed in crude-herb equivalents; that evidence for extra bleeding with blood-activating herbs (当归, 川芎) and antiplatelets is mostly theoretical or from case reports, managed by recording, monitoring and telling the patient's doctor; and that patients must not stop medicines their cardiologist prescribed. Explains only what the learner already has; no unrecorded data or diagnosis."),
-     "interprets": ["dispensary-query", "dispensing-record", "prior-records"],
+     "interprets": ["prior-records"],
      "corrections": [
          {"id": "herb-identity", "misconception": L("桑寄生和槲寄生是同一味药，可以直接互换", "桑寄生 and 槲寄生 are the same herb and can be swapped freely"),
           "match": [["槲寄生", "visci", "viscum"], ["一样", "相同", "同一", "直接换", "互换", "same", "interchangeable", "swap"]],
@@ -1195,7 +1212,7 @@ NPCS = [
     {"role": "attending", "name": L("何医生（资深中医师）", "Dr Ho (senior TCM physician)"),
      "knowledge": L("带教的资深注册中医师，用提问引导：证据的来源、时间和质量是否可靠？支持与反对的证据各是什么？西医层面的危险信号筛查是否完整？处方改动是否留下版本记录？针灸前的同意、准备、体位是否到位？复诊时疗效不佳是辨证问题、执行问题、依从性问题，还是病情变化？不透露尚未获得的检查结果，不直接给出决策答案。",
                         "A senior registered TCM physician who teaches by asking: is the evidence's source, timing and quality trustworthy? What supports and what argues against? Is the biomedical danger-sign screen complete? Does each prescription change leave a version record? Are consent, preparation and position in place before needling? At review, is a poor response an assessment problem, an execution problem, an adherence problem or a change in the condition? Does not reveal results the learner has not obtained or give decision answers directly."),
-     "interprets": ["intake-tongue-photo", "tongue-recapture", "prior-records", "dispensary-query", "dispensing-record", "acupuncture-record", "sachet-count"],
+     "interprets": ["intake-tongue-photo", "tongue-recapture", "prior-records", "acupuncture-record", "sachet-count"],
      "corrections": [
          {"id": "photo-damp-heat", "misconception": L("自助机照片上的黄苔说明是湿热", "The yellow coating on the kiosk photo means damp-heat"),
           "match": [["黄苔", "黄厚", "yellow"], ["湿热", "damp-heat", "damp heat"]],
@@ -1223,6 +1240,17 @@ NPCS = [
      "knowledge": L("负责挂号、预约与收费（场景中的价格为虚构：初诊S$30，针灸每次S$45，配方颗粒按包计）。可提供华语、英语服务，必要时安排马来语或泰米尔语的口译。不讨论病情。",
                         "Handles registration, appointments and fees (the scenario's prices are fictional: first consultation S$30, acupuncture S$45 per session, granules charged per sachet). Serves patients in Mandarin and English and can arrange Malay or Tamil interpretation if needed. Does not discuss clinical matters."),
      "interprets": []},
+]
+
+
+# The clinic assistant works on her own (ClinicalCraft docs/TEAM.md §5.1): once he is lying on the couch for needling,
+# she brings the acupuncture cart to his side. In-world she wheels it there with her own body; in text, it is done.
+STAFF_TASKS = [
+    {"id": "ready-cart", "name": L("把针灸车推到治疗床旁", "Bring the acupuncture cart to the couch"),
+     "staff": ASSISTANT,
+     "when": {"intervened": "acu-position"},
+     "steps": [{"fetch": "acupuncture"}],
+     "say": L("针灸车在床边了：无菌针、酒精棉、棉球和锐器盒都备好了。", "The acupuncture cart is at the couch: sterile needles, swabs, cotton balls and the sharps bin are ready.")},
 ]
 
 
@@ -1331,15 +1359,25 @@ SOLUTION = [
     answer("d-disease", "nslbp"),
     answer("d-pattern", "cold-damp"),
     # the treatment phase opens on its own once both assessments are made
-    *intervene("self-management", "explain-consent", "rx-draft"),
-    *order_read("dispensary-query", "treatment"),
+    *intervene("self-management", "explain-consent"),
+    # the prescription record (ClinicalCraft docs/PRESCRIPTIONS.md §7): the learner signs and reads; the dispensary
+    # (Mr Lim) reviews each version on its own and supplies the confirmed current one
+    rx_step("submit", RX, "learner", formulation="v1", key="ref-v1"),
+    rx_step("review", RX, DISPENSER, version=1),
+    rx_step("acknowledge", RX, "learner", version=1),
     answer("d-rx-review", "new-version", "aspirin-managed"),
-    *intervene("rx-v2-substitute", "dispense", "counsel-herbs", "gp-letter",
-               "acu-prep", "acu-position", "acu-insert", "acu-remove", "acu-document", "arrange-followup"),
+    rx_step("submit", RX, "learner", formulation="v2-substitute", key="ref-v2"),
+    rx_step("review", RX, DISPENSER, version=2),
+    rx_step("dispense", RX, DISPENSER, version=2, key="ref-supply"),
+    *intervene("counsel-herbs", "gp-letter", "acu-position"),
+    # the assistant brings the acupuncture cart once he is lying on the couch
+    {"type": "staff-task", "task": {"op": "done", "task": "ready-cart", "by": ASSISTANT}},
+    *intervene("acu-prep", "acu-insert", "acu-remove", "acu-document", "arrange-followup"),
     # one week later: the follow-up phase opens on its own
     *ask("h-fu-status", "h-fu-adherence", "h-fu-exercise", "h-fu-adverse", "h-fu-redflags", "h-fu-other-care"),
     *examine("e-fu-lumbar", "e-fu-sites", "e-fu-neuro", "e-fu-tongue", "e-fu-pulse"),
-    *order_read("dispensing-record", "followup"),
+    # what was actually supplied: the prescription record, read again
+    rx_step("acknowledge", RX, "learner", version=2),
     *order_read("acupuncture-record", "followup"),
     *order_read("sachet-count", "followup"),
     *ask("h-fu-recount"),
@@ -1417,7 +1455,7 @@ def build() -> dict:
     return {
         "schema": "clinicalcraft/case@1",
         "id": CASE_ID,
-        "version": "0.2.0",
+        "version": "0.3.0",
         "title": L("腰痛反复发作 · 52岁男性 · 复诊A", "Recurrent low back pain · 52-year-old man · review A"),
         "summary": L("一位五十多岁的上班族来到新加坡的社区中医诊所，腰痛反复发作。完成评估与治疗，并在一周后复诊。",
                      "A working man in his fifties comes to a community TCM clinic in Singapore with back pain that keeps coming back. Assess and treat him, then see him again a week later."),
@@ -1498,10 +1536,12 @@ def build() -> dict:
         "investigations": INVESTIGATIONS,
         "orderMatching": ORDER_MATCHING,
         "interventions": INTERVENTIONS,
+        "prescriptions": [PRESCRIPTION],
         "objectives": OBJECTIVES,
         "decisions": DECISIONS,
         "rubric": RUBRIC,
         "npcs": NPCS,
+        "staffTasks": STAFF_TASKS,
         "debrief": DEBRIEF,
         "safetyGates": SAFETY_GATES,
         "unknowns": CASE_UNKNOWNS,
@@ -1517,9 +1557,9 @@ def build() -> dict:
                 "modules": ["four-examinations", "pattern-differentiation", "herbal-prescribing", "acupuncture", "care-coordination", "longitudinal-follow-up"],
                 "patternFramework": "zang-fu and bi-syndrome (脏腑辨证 · 痹证辨证)",
                 "acceptablePathways": [
-                    {"id": "substitute", "decisionPoint": "dispensary-query", "interventions": ["rx-v2-substitute", "dispense"],
+                    {"id": "substitute", "decisionPoint": "dispensary-review", "prescription": {"herbal": "v2-substitute"},
                      "rationale": "Prescriber names 槲寄生 in a new signed version."},
-                    {"id": "omit", "decisionPoint": "dispensary-query", "interventions": ["rx-v2-omit", "dispense"],
+                    {"id": "omit", "decisionPoint": "dispensary-review", "prescription": {"herbal": "v2-omit"},
                      "rationale": "Prescriber leaves 桑寄生 out in a new signed version; 杜仲 and 牛膝 remain."},
                     {"id": "tuina-adjunct", "decisionPoint": "treatment", "interventions": ["tuina"],
                      "rationale": "Tuina as an adjunct after consent is acceptable and not required."},
@@ -1529,12 +1569,9 @@ def build() -> dict:
                     "Whether 当归 and 川芎 should be kept at usual doses or removed alongside aspirin (both accepted).",
                     "Whether the underlying deficiency is best framed as liver–kidney or spleen–kidney (both reasoned; the rubric scores the cold-damp primary pattern).",
                 ],
-                "evidence": {
-                    "intake-tongue-photo": {"source": "self-service kiosk", "quality": "failed colour check", "confounders": ["warm light", "no colour card", "recent coffee"]},
-                    "tongue-recapture": {"source": "tongue-imaging station", "quality": "passed"},
-                    "e-tongue": {"source": "direct inspection after rinsing, daylight"},
-                    "e-pulse": {"source": "clinician palpation (authored description, no waveform)"},
-                },
+                # the evidence's source and quality are case data now (`provenance`, `picture`); what the engine
+                # cannot hold yet: the pulse is an authored description, with no waveform
+                "evidence": {"e-pulse": {"source": "clinician palpation (authored description, no waveform)"}},
                 "followUpModel": "authored branch (not a calibrated outcome model)",
             },
         },

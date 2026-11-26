@@ -171,7 +171,8 @@
   ],
   "capabilities": [
     "records",
-    "evidence-board"
+    "evidence-board",
+    "tongue-imaging"
   ],
   "tags": [
     "tcm",

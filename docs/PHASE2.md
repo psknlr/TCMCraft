@@ -137,8 +137,8 @@ Before any of them is built:
 
 From docs/ENGINE_EXTENSIONS.md, in the order phase 2 feels it:
 
-1. Prescriptions as versioned objects (cases 3, 7, 12).
-2. Evidence provenance (cases 6, 9).
-3. Episodes with simulated time (all follow-up branches).
+1. Prescriptions as versioned objects (cases 3, 7, 12) — done, and used by every case since content 0.3.0.
+2. Evidence provenance (cases 6, 9) — done for results, findings and tongue pictures; pulse waveforms and voice open.
+3. Episodes with simulated time (all follow-up branches) — open; facts that follow what was done are done.
 
-Phase 2 does not wait for them; each case notes the workaround it uses.
+Phase 2 does not wait for what is open; each case notes the workaround it uses.

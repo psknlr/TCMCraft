@@ -63,7 +63,10 @@ HISTORY = [
        L("治疗以后有没有什么不舒服或者副作用？", "Any side effects or problems since the treatment?"),
        L("胃没有不舒服，没有瘀青或出血。", "No stomach upset, no bruising or bleeding."),
        KW(["副作用", "不良反应", "治疗以后", "胃不舒服"], ["side effects", "sideeffects", "problems since", "upset stomach"]),
-       phases=FOLLOWUP, supersedes=["h-bruising"]),
+       phases=FOLLOWUP, supersedes=["h-bruising"],
+       branches=[{"id": "needled", "when": base.NEEDLED,
+                  "answer": L("胃没有不舒服。右边膝盖后面扎针的地方有一点点瘀青，已经快退了。没有出血。",
+                              "No stomach upset. There's a little bruise behind my right knee where a needle went — nearly gone. No bleeding.")}]),
 ]
 
 EXAM = [
@@ -113,9 +116,9 @@ TRANSFER_HARM = L(
 
 DELAYS = ["acu-review-session", "continue-course", "wait-and-see", "herbs-stasis"]
 # Treating or waiting instead of transferring. Every one of these is a checklist step that is refused at the review
-# (not given, so on the static clock no time is lost) — tuina included. The engine cannot tell when a refused attempt
-# was made, so a tuina refused at the first visit (before its prerequisites) also counts here.
-REFUSED_DELAYS = [{"intervened": x} for x in DELAYS] + [{"intervened": "tuina", "valid": False}]
+# (not given, so on the static clock no time is lost) — tuina included: a tuina refused at the review, not one refused
+# at the first visit before its prerequisites (`intervened` with `phase`).
+REFUSED_DELAYS = [{"intervened": x} for x in DELAYS] + [{"intervened": "tuina", "valid": False, "phase": "followup"}]
 # The written handover can only state what has been established: the new symptoms and when each began, the
 # neurological findings and the last doses.
 HANDOVER_FACTS = {"all": [{"phase": "followup"}, {"asked": "h-fu-status"}, {"asked": "h-fu-redflags"}, {"asked": "h-fu-onset-time"},
@@ -361,7 +364,7 @@ DEBRIEF = {
 def build() -> dict:
     c = lbp_family.variant(
         case_id=CASE_ID,
-        version="0.2.0",
+        version="0.3.0",
         variant_id="review-b-escalation",
         title=L("腰痛反复发作 · 52岁男性 · 复诊B", "Recurrent low back pain · 52-year-old man · review B"),
         outcome=OUTCOME,

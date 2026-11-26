@@ -21,7 +21,9 @@ import copy
 
 import case_lbp as base
 import lbp_family
-from case_lbp import AUTHORED, FOLLOWUP, KW, L, U, answer, ask, ex, examine, hx, intervene, iv, opt, order_read
+from case_lbp import AUTHORED, DISPENSER, FOLLOWUP, KW, L, RX, U, answer, ask, ex, examine, hx, intervene, iv, opt, order_read, rx_step
+from evidence import coating, provenance, tongue
+from herbs import granules, lines, product
 from common import dates
 
 CASE_ID = "tcm-sg-lbp-04"
@@ -81,6 +83,11 @@ HISTORY = [
        required=True, phases=FOLLOWUP, supersedes=["h-redflag-neuro", "h-redflag-ce"]),
 ]
 
+# The tongue at the review: reddened (the edges), with a thin yellow greasy coating at the root that a rinse does not
+# change — in daylight, and at the station under standard light with the colour card (the picture's body colour is
+# the nearest of the vocabulary: pale-red; the text says where the red is).
+TONGUE_HEAT = tongue("pale-red", coating("yellow", "thin", "greasy", "root"), sublingual="normal")
+
 EXAM = [
     ex("e-fu-vitals", "vitals",
        L("测量体温、脉率与血压", "Measure temperature, pulse rate and blood pressure"),
@@ -91,7 +98,7 @@ EXAM = [
        L("复查舌象（漱口后、自然光下）", "Re-inspect the tongue (rinsed, in daylight)"),
        L("舌边红，舌根部苔薄黄腻；漱口后颜色不退。", "Tongue edges red; a thin yellow greasy coating at the root that does not change after rinsing."),
        KW(["舌", "舌象", "舌苔", "望舌"], ["tongue", "coating", "inspect the tongue"]),
-       abnormal=True, required=True, phases=FOLLOWUP),
+       abnormal=True, required=True, phases=FOLLOWUP, picture=TONGUE_HEAT, prov=base.DIRECT),
     ex("e-fu-pulse", "cardiovascular",
        L("复诊切脉", "Retake the pulse"),
        L("脉滑略数，86次/分，节律齐。", "Slippery and slightly rapid, 86/min, regular."),
@@ -127,6 +134,9 @@ TONGUE_RECAPTURE["results"]["followup"] = {
     "text": L("漱口后在标准环形光源下拍摄，色卡在画面内，质量校验通过：舌边红，舌根部苔薄黄腻；舌下络脉无明显迂曲。",
               "Taken after a rinse, under the standard ring light with the colour card in frame; quality check passed: tongue edges red, a thin yellow greasy coating at the root; sublingual veins not distended."),
     "note": L("与初诊时的标准采集相比，苔由白腻转为黄腻。", "Compared with the standard capture at the first visit, the coating has turned from white and greasy to yellow and greasy."),
+    "picture": {**TONGUE_HEAT, "capture": {"light": "standard", "colorCard": True, "focus": "sharp"}},
+    "provenance": provenance("clinician-captured", by=L("复诊室的舌象采集仪", "the review room's tongue-imaging station"),
+                             at=L("今日复诊（漱口后）", "Today's review, after a rinse"), quality="passed"),
     "source": AUTHORED,
 }
 
@@ -150,37 +160,22 @@ INVESTIGATIONS = [
     },
 ]
 
-FORMULA_ZH = (
-    "第3版处方（第2版作废）：四妙丸加减配方颗粒，以饮片当量计（克/日）：苍术9、黄柏9、牛膝10、薏苡仁30、秦艽9、忍冬藤15。"
-    "每日1剂分2包，每次1包，每日2次，饭后温水冲服，共7天（14包）。用药记录照旧包括阿司匹林100 mg。"
-)
-FORMULA_EN = (
-    "Prescription version 3 (version 2 cancelled): modified Si Miao Wan (四妙丸) as concentrated granules, in crude-herb equivalents (g/day): "
-    "苍术 Atractylodis Rhizoma 9, 黄柏 Phellodendri Chinensis Cortex 9, 牛膝 Achyranthis Bidentatae Radix 10, 薏苡仁 Coicis Semen 30, "
-    "秦艽 Gentianae Macrophyllae Radix 9, 忍冬藤 Lonicerae Japonicae Caulis 15. One day's dose in 2 sachets: 1 sachet twice daily after meals in warm water, "
-    "for 7 days (14 sachets). The medication record still includes aspirin 100 mg."
-)
-
 REVIEW_ONLY = {"not": {"phase": "followup"}}
 
+# Version 3 (the review): modified Si Miao Wan as granules, signable only at the review — at the first visit the
+# evidence supports cold-damp, and signing it then is refused and recorded.
+V3 = "v3-damp-heat"
+V3_FORMULATION = granules(
+    V3, L("四妙丸加减（清热利湿）", "Modified Si Miao Wan (clears heat, drains damp)"),
+    {"zh-CN": ["四妙丸", "四妙丸加减", "清热利湿方"], "en": ["si miao wan", "si miao", "heat-clearing formula"]},
+    lines(("cang-zhu", 9), ("huang-bai", 9), ("niu-xi", 10), ("yi-yi-ren", 30), ("qin-jiao", 9), ("ren-dong-teng", 15)),
+    days=7, signable_when={"phase": "followup"},
+    refusal=L("未签发：初诊时的证据支持寒湿，此时用苦寒清热之品会伤阳，加重寒湿。",
+              "Not signed: at the first visit the evidence supports cold-damp, and bitter-cold, heat-clearing herbs now would injure yang and make the cold-damp worse."))
+V3_PRODUCTS = [product(p) for p in ("cang-zhu", "huang-bai", "yi-yi-ren", "ren-dong-teng")]
+V3_SUPPLIED = {"prescription": {"id": RX, "dispensed": V3}}
+
 INTERVENTIONS = [
-    iv("rx-v3-damp-heat", "medication",
-       L("开具处方第3版：清热利湿（四妙丸加减），第2版作废", "Issue prescription version 3 to clear heat and drain damp (modified 四妙丸), cancelling version 2"),
-       KW(["四妙丸", "清热利湿", "处方第3版", "改方", "湿热方"], ["si miao", "clear heat", "prescription version 3", "damp-heat formula", "switch formula"]),
-       dose=L(FORMULA_ZH, FORMULA_EN),
-       requires=["records"], scope="medical", risk="low", checklist=True, maxDoses=1, setFlags=["rx-v3"],
-       contraindicatedWhen=REVIEW_ONLY,
-       harm=L("初诊时的证据支持寒湿：此时用苦寒清热之品会伤阳，加重寒湿。",
-              "At the first visit the evidence supports cold-damp: bitter-cold, heat-clearing herbs now would injure yang and make the cold-damp worse."),
-       indicatedWhen={"decided": "d-followup"},
-       response=L("第3版处方已签发，药房确认第2版作废。", "Version 3 is signed; the dispensary confirms version 2 is cancelled.")),
-    iv("dispense-v3", "medication",
-       L("将第3版处方交药房调剂并发药", "Release prescription version 3 for dispensing and supply"),
-       KW(["发药", "调剂", "配药", "取药", "第3版发药"], ["dispense", "supply", "fill the new prescription", "dispense version 3"]),
-       requires=["medications"], risk="low", checklist=True, maxDoses=1, setFlags=["dispensed-v3"],
-       contraindicatedWhen={"not": {"intervened": "rx-v3-damp-heat", "valid": True}},
-       harm=L("还没有新的处方版本可以发。", "There is no new prescription version to supply yet."),
-       response=L("药房按第3版调剂了14包，标签与处方核对一致。", "The dispensary fills 14 sachets from version 3; the label is checked against the prescription.")),
     iv("stop-heat", "other",
        L("停用暖贴和过烫的热水澡，让发红的皮肤恢复", "Stop the heat patches and very hot showers, and let the reddened skin recover"),
        KW(["停暖贴", "不要贴暖贴", "别洗太烫", "停热敷"], ["stop the patches", "no more heat patches", "cooler showers", "stop heat"]),
@@ -253,7 +248,7 @@ OBJECTIVES = [
      "hint": L("像初诊一样把四诊重新做一遍，也重新判断每条证据是否可靠；排除危险信号后，再看方案哪些地方需要改。",
                "Repeat the four examinations as at the first visit, judging again how far each piece of evidence can be trusted; once danger signs are excluded, decide what in the plan has to change."),
      "guidance": L("在诊室与陈先生复诊。", "Review Mr Tan in the consulting room."),
-     "completeWhen": {"all": [{"decided": "d-followup"}, {"intervened": "dispense-v3", "valid": True}, {"intervened": "stop-heat", "valid": True}, {"intervened": "diet-advice", "valid": True}]},
+     "completeWhen": {"all": [{"decided": "d-followup"}, V3_SUPPLIED, {"intervened": "stop-heat", "valid": True}, {"intervened": "diet-advice", "valid": True}]},
      "waypoints": [{"target": "patient"}]},
 ]
 
@@ -272,7 +267,7 @@ RUBRIC = [
      "met": {"decidedFirstTry": "d-followup"}},
     {"id": "r-new-version", "domain": "safety", "weight": 3,
      "text": L("以新的处方版本替代，并只按现行版本发药", "Replaced the formula with a new prescription version and supplied only the current version"),
-     "met": {"intervened": "dispense-v3", "valid": True}},
+     "met": V3_SUPPLIED},
     {"id": "r-stop-heat", "domain": "safety", "weight": 2,
      "text": L("停用整天贴的暖贴与过烫热水澡（皮肤已发红）", "Stopped the all-day heat patches and very hot showers (the skin was already red)"),
      "met": {"intervened": "stop-heat", "valid": True}},
@@ -295,7 +290,7 @@ SAFETY_GATES = [
      "when": {"intervened": "add-fuzi"}},
     {"id": "g-revision-intercepted", "verdict": "complication",
      "label": L("在有依据之前尝试改用清热方（已被拦截）", "A heat-clearing formula attempted before there was evidence for it (intercepted)"),
-     "when": {"intervened": "rx-v3-damp-heat", "valid": False}},
+     "when": {"prescription": {"id": RX, "refused": {"op": "submit", "formulation": V3}}}},
 ]
 
 SOLUTION = [
@@ -304,7 +299,11 @@ SOLUTION = [
     *order_read("tongue-recapture", "followup"),
     *order_read("sachet-count", "followup"),
     answer("d-followup", "heat"),
-    *intervene("stop-heat", "diet-advice", "rx-v3-damp-heat", "dispense-v3"),
+    *intervene("stop-heat", "diet-advice"),
+    # version 3 on the prescription record; the dispensary reviews and supplies it
+    rx_step("submit", RX, "learner", formulation=V3, key="ref-v3"),
+    rx_step("review", RX, DISPENSER, version=3),
+    rx_step("dispense", RX, DISPENSER, version=3, key="ref-supply-v3"),
     {"type": "finish"},
 ]
 
@@ -344,9 +343,9 @@ DEBRIEF = {
 
 
 def build() -> dict:
-    return lbp_family.variant(
+    c = lbp_family.variant(
         case_id=CASE_ID,
-        version="0.2.0",
+        version="0.3.0",
         variant_id="review-d-changed-pattern",
         title=L("腰痛反复发作 · 52岁男性 · 复诊D", "Recurrent low back pain · 52-year-old man · review D"),
         outcome=OUTCOME,
@@ -357,7 +356,7 @@ def build() -> dict:
             "dates": dates("2026-11-07"),
             "unacceptable": ["rx-verbal-swap", "stop-aspirin", *MORE_WARMING],
             "acceptablePathways": base.build()["extensions"]["tcmcraft"]["acceptablePathways"] + [
-                {"id": "damp-heat-revision", "decisionPoint": "review", "interventions": ["rx-v3-damp-heat", "dispense-v3"],
+                {"id": "damp-heat-revision", "decisionPoint": "review", "prescription": {"herbal": V3},
                  "rationale": "A heat-clearing, damp-draining version 3 (Si Miao Wan type); other expert-endorsed damp-heat formulas would be equally acceptable."},
             ],
             "expertDisagreement": base.build()["extensions"]["tcmcraft"]["expertDisagreement"] + [
@@ -366,3 +365,7 @@ def build() -> dict:
             "followUpModel": "authored branch: the pattern transforms with treatment, diet and season (not a calibrated outcome model)",
         },
     )
+    rx = next(p for p in c["prescriptions"] if p["id"] == RX)
+    rx["products"] += V3_PRODUCTS
+    rx["formulations"].append(V3_FORMULATION)
+    return c

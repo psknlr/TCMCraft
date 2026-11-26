@@ -34,9 +34,9 @@ Outcomes 1–5 are those of `tcm-sg-lbp-01` (the shared first visit). Outcome 6:
 The cause of the limited response is in the records.
 
 - **Prescription version 2:** 1 sachet **twice** daily after meals, for 7 days (14 sachets).
-- **Label as printed** (dispensing record and the bag he brought): 1 sachet **once** daily, 14 sachets.
+- **Label as printed** (the supply on the prescription record, and the bag he brought): 1 sachet **once** daily, 14 sachets; the label went out unchecked.
 - **Sachet count:** 7 of 14 left; one every morning for 7 days, as the label says.
-- **Counselling at supply:** recorded as "as per label". He remembers a mention of the evening, but trusted the print.
+- **Counselling:** he remembers a mention of the evening, but trusted the print.
 
 His symptoms, tongue and pulse are as at the first visit, with no danger signs and no adverse effects. This is an **execution discrepancy**: he received half the intended dose. The right course:
 
@@ -50,7 +50,7 @@ His symptoms, tongue and pulse are as at the first visit, with no danger signs a
 | Phase | Opens | Where | What happens |
 |---|---|---|---|
 | `consult`, `treatment` | as in `tcm-sg-lbp-01` | consulting room, dispensary, treatment room | the shared first visit |
-| `followup` — review one week later | as in `tcm-sg-lbp-01` | consulting room | status; how exactly he took the granules; the dispensing record, the bag's label and the sachet count; the decision; incident report, relabelling, continuation |
+| `followup` — review one week later | as in `tcm-sg-lbp-01` | consulting room | status; how exactly he took the granules; the supply on the prescription record, the bag's label and the sachet count; the decision; incident report, relabelling, continuation |
 
 ## Decisions and assessment
 
@@ -65,7 +65,7 @@ It opens once the learner has done four things:
 - asked exactly how he took the granules;
 - re-checked the danger signs;
 - repeated the neurological examination;
-- compared the dispensing record with the bag's label or the sachet count.
+- read the supply on the prescription record (what was supplied, its label, how it differs from the version), and the bag's label or the sachet count.
 
 The correct option is the **execution discrepancy, with incident report, correction, disclosure and continuation**. The distractors are:
 
@@ -78,7 +78,7 @@ The correct option is the **execution discrepancy, with incident report, correct
 
 | Intervention | Rule |
 |---|---|
-| `incident-report`, `relabel-explain` | Checklist steps, valid only once the records have been compared (`COMPARED`: the dispensing record read, and the bag or the sachet count read) |
+| `incident-report`, `relabel-explain` | Checklist steps, valid only once the records have been compared (`COMPARED`: the supply read on the prescription record — `supplyRead` — and the bag or the sachet count read) |
 | `adherence-counsel` | Neutral, but its response shows the misattribution ("But the label says once a day…"); scored by `r-no-blame` |
 | `switch-damp-heat`, `double-dose` | Always contraindicated, with harm texts specific to this branch |
 | `continue-course` | As in the base case |
@@ -115,21 +115,21 @@ These are checked by `python3 tools/pack_check.py --paths`. The paths are in `to
 | Has him take two sachets at once each morning | 93 % | yes | — | — |
 | Continues the course without having the label corrected (the review objective stays open) | 93 % | **no** | `r-relabel` | `g-label-left-wrong` (complication) |
 | Corrects the label but never reports the incident (the review objective stays open) | 95 % | **no** | — | — |
-| Tries to relabel before comparing the records (intercepted), then compares | 100 % | yes | — | — |
+| Tries to relabel before reading the supply against the version (intercepted), then compares | 100 % | yes | — | — |
 | Stops after booking the review | 75 % | **no** | `r-relabel` | — |
 | Starts the case and does nothing | 0 % | **no** | `r-redflags`, `r-rx-version`, `r-relabel` | — |
 
 ## Reference path (`solution`)
 
-The first 69 steps are `tcm-sg-lbp-01`'s first visit. The review then runs:
+The first 71 steps are `tcm-sg-lbp-01`'s first visit. The review then runs:
 
 1. Seven history items, including `h-fu-how-taken`.
 2. Five examinations.
-3. Read the dispensing record, the medicine bag, the sachet count and the session record.
+3. Read the supply on the prescription record, the medicine bag, the sachet count and the session record.
 4. `d-followup` (`label-error`).
 5. `incident-report`, `relabel-explain`, `continue-course`, then `finish`.
 
-There are 94 steps in all.
+There are 95 steps in all.
 
 ## Clinical numbers check
 
@@ -159,12 +159,19 @@ There are 94 steps in all.
 
 ## Embodied mode
 
-As in `tcm-sg-lbp-01`. The bag check (`medicine-bag`) and the sachet count are bedside studies at the patient's side. The dispensing record is read at a records terminal.
+As in `tcm-sg-lbp-01`. The bag check (`medicine-bag`) and the sachet count are bedside studies at the patient's side. The prescription record is read at a records terminal.
+
+**How the error is made.** The prescription record of this case carries a hidden supply `deviation` (ClinicalCraft
+docs/PRESCRIPTIONS.md §2): whichever version 2 is signed, Mr Lim's supply at the first visit goes out with the label
+printed "once daily" and unchecked. Nothing announces it — no message, no event; in-world he works the granule
+dispenser as always. It is on the record as a `label` discrepancy, found by reading the supply against the version.
+A learner who reads the supply at the first visit sees it then; the review is written for one who did not.
 
 ## Fidelity limits
 
-- The label is a record's text, not an object. The engine cannot yet compare a supplied item with the prescription version line by line (docs/ENGINE_EXTENSIONS.md §2).
+- The label is data on the supply and the engine compares it with the version; relabelling, the incident report and the second-person check are interventions whose effects are narrated, not new supplies.
 - The dispensary's root-cause finding and its fix are narrated in the incident report's response.
+- A learner who finds the label at the first visit has no act to correct it then, and the review is written as if it went out (he followed the print).
 
 ## Matcher notes
 
@@ -186,6 +193,7 @@ Everything listed for `tcm-sg-lbp-01`, and:
 
 ## Changelog
 
+- **0.3.0 (2026-11-26).** The shared first visit of tcm-sg-lbp-01 0.3.0 (the prescription record, the dispensary's own review and supply, the assistant's cart, evidence with a source and a drawn picture). The label error is now the dispensary's supply on the record — a hidden `deviation` the learner finds by reading the supply — instead of an authored dispensing record. The review's adverse effects and skin check follow whether he was needled. Path scores unchanged.
 - **0.2.0 (2026-11-12).** The shared first visit's audit revision (tcm-sg-lbp-01 0.2.0): one active version 2, reconciliation before signing, the minimum assessment before needling, an optional deferral of acupuncture. Review facts no longer assume needling. Scores move by the first visit's new item (`r-pre-needling`).
 - **0.1.0 (2026-11-07).** First version: phase 2, case 3 (docs/PHASE2.md).
 

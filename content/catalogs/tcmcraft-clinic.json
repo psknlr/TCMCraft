@@ -85,14 +85,15 @@
       },
       "category": "storage",
       "description": {
-        "zh-CN": "传统中药斗柜：每个抽屉存放一味饮片或配方颗粒，抽屉面写药名，外观或名称相近的药材分开放置。",
-        "en": "A traditional herb drawer cabinet: each drawer holds one medicinal (cut crude herb or granules), labelled with its name; look-alike and sound-alike herbs are kept apart."
+        "zh-CN": "传统中药斗柜：每个抽屉存放一味中药饮片，抽屉面写药名，外观或名称相近的药材分开放置。",
+        "en": "A traditional herb drawer cabinet: each drawer holds one cut crude herb (decoction pieces), labelled with its name; look-alike and sound-alike herbs are kept apart."
       },
       "usage": {
         "zh-CN": "按处方的现行版本逐味取药称量，核对药名、规格与剂量；不得自行替换。",
         "en": "Weigh out each medicinal against the current version of the prescription, checking name, form and dose; never substitute on your own."
       },
       "capabilities": [
+        "tcm-dispensing",
         "medications"
       ],
       "footprint": {
@@ -109,11 +110,106 @@
         }
       },
       "screen": "none",
+      "behavior": {
+        "initial": "idle",
+        "states": {
+          "idle": {
+            "name": {
+              "zh-CN": "待调剂",
+              "en": "Waiting"
+            }
+          },
+          "prepared": {
+            "name": {
+              "zh-CN": "已选定版本",
+              "en": "Version selected"
+            }
+          },
+          "picked": {
+            "name": {
+              "zh-CN": "已取药",
+              "en": "Picked"
+            }
+          },
+          "checked": {
+            "name": {
+              "zh-CN": "标签已核对",
+              "en": "Label checked"
+            }
+          }
+        },
+        "operations": {
+          "select_version": {
+            "name": {
+              "zh-CN": "选定现行版本",
+              "en": "Select the current version"
+            },
+            "from": [
+              "idle"
+            ],
+            "to": "prepared",
+            "clinical": {
+              "tool": "dispense",
+              "select": "item",
+              "item": "prepare"
+            }
+          },
+          "pick": {
+            "name": {
+              "zh-CN": "逐味取药称量",
+              "en": "Pick and weigh each item"
+            },
+            "from": [
+              "prepared",
+              "picked",
+              "checked"
+            ],
+            "to": "picked",
+            "clinical": {
+              "tool": "dispense",
+              "select": "item",
+              "item": "pick"
+            }
+          },
+          "check_label": {
+            "name": {
+              "zh-CN": "核对标签与药品",
+              "en": "Check the label and the items"
+            },
+            "from": [
+              "picked"
+            ],
+            "to": "checked",
+            "clinical": {
+              "tool": "dispense",
+              "select": "item",
+              "item": "check-label"
+            }
+          },
+          "dispense": {
+            "name": {
+              "zh-CN": "发药",
+              "en": "Supply"
+            },
+            "from": [
+              "picked",
+              "checked"
+            ],
+            "to": "idle",
+            "clinical": {
+              "tool": "dispense",
+              "select": "item",
+              "item": "dispense"
+            }
+          }
+        }
+      },
       "tags": [
         "tcm",
         "dispensary",
         "herbs",
-        "storage"
+        "storage",
+        "decoction-pieces"
       ],
       "parts": [
         {
@@ -966,6 +1062,7 @@
         "en": "Scan the current version of the prescription to start; the machine refuses a cancelled or pending version. Check the sachet count and label before supply."
       },
       "capabilities": [
+        "tcm-dispensing",
         "medications"
       ],
       "footprint": {
@@ -982,6 +1079,100 @@
         }
       },
       "screen": "text",
+      "behavior": {
+        "initial": "idle",
+        "states": {
+          "idle": {
+            "name": {
+              "zh-CN": "待调剂",
+              "en": "Waiting"
+            }
+          },
+          "prepared": {
+            "name": {
+              "zh-CN": "已选定版本",
+              "en": "Version selected"
+            }
+          },
+          "picked": {
+            "name": {
+              "zh-CN": "已取药",
+              "en": "Picked"
+            }
+          },
+          "checked": {
+            "name": {
+              "zh-CN": "标签已核对",
+              "en": "Label checked"
+            }
+          }
+        },
+        "operations": {
+          "select_version": {
+            "name": {
+              "zh-CN": "选定现行版本",
+              "en": "Select the current version"
+            },
+            "from": [
+              "idle"
+            ],
+            "to": "prepared",
+            "clinical": {
+              "tool": "dispense",
+              "select": "item",
+              "item": "prepare"
+            }
+          },
+          "pick": {
+            "name": {
+              "zh-CN": "逐味取药称量",
+              "en": "Pick and weigh each item"
+            },
+            "from": [
+              "prepared",
+              "picked",
+              "checked"
+            ],
+            "to": "picked",
+            "clinical": {
+              "tool": "dispense",
+              "select": "item",
+              "item": "pick"
+            }
+          },
+          "check_label": {
+            "name": {
+              "zh-CN": "核对标签与药品",
+              "en": "Check the label and the items"
+            },
+            "from": [
+              "picked"
+            ],
+            "to": "checked",
+            "clinical": {
+              "tool": "dispense",
+              "select": "item",
+              "item": "check-label"
+            }
+          },
+          "dispense": {
+            "name": {
+              "zh-CN": "发药",
+              "en": "Supply"
+            },
+            "from": [
+              "picked",
+              "checked"
+            ],
+            "to": "idle",
+            "clinical": {
+              "tool": "dispense",
+              "select": "item",
+              "item": "dispense"
+            }
+          }
+        }
+      },
       "tags": [
         "tcm",
         "dispensary",
@@ -1189,7 +1380,9 @@
         "zh-CN": "按处方的先煎、后下要求设定程序；记录煎煮时间与包数。",
         "en": "Set the programme for any herbs to be decocted first or added late; record the time and the number of pouches."
       },
-      "capabilities": [],
+      "capabilities": [
+        "decoction"
+      ],
       "footprint": {
         "w": 0.6,
         "d": 0.6,
@@ -1319,7 +1512,9 @@
         "zh-CN": "请患者漱口、休息片刻，下颌放在托上自然伸舌；色卡入画、光源开启后拍摄，质量校验不通过即重拍。",
         "en": "Have the patient rinse and settle, rest the chin and put the tongue out naturally; capture with the colour card in frame and the ring light on, and repeat if the quality check fails."
       },
-      "capabilities": [],
+      "capabilities": [
+        "tongue-imaging"
+      ],
       "footprint": {
         "w": 0.7,
         "d": 0.6,
@@ -1672,7 +1867,9 @@
         "zh-CN": "推到治疗床旁；手卫生后取针，进针前核对针数，出针后把每一支针投入锐器盒并与进针数核对。",
         "en": "Wheel it to the couch; take needles after hand hygiene, note the number inserted, and on withdrawal drop every needle into the sharps bin and check the count against what went in."
       },
-      "capabilities": [],
+      "capabilities": [
+        "acupuncture"
+      ],
       "footprint": {
         "w": 0.7,
         "d": 0.5,
@@ -1972,7 +2169,9 @@
         "zh-CN": "有晕针史或紧张的患者取卧位；俯卧时腹下垫枕，面部放入面孔。",
         "en": "Lie down patients who are anxious or have fainted with needles before; when prone, put a pillow under the abdomen and the face in the face hole."
       },
-      "capabilities": [],
+      "capabilities": [
+        "tuina-couch"
+      ],
       "footprint": {
         "w": 0.75,
         "d": 1.95,
