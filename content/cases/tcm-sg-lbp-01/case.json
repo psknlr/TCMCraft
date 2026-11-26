@@ -12,8 +12,7 @@
   },
   "specialty": [
     "traditional-chinese-medicine",
-    "acupuncture",
-    "musculoskeletal"
+    "general-practice"
   ],
   "difficulty": 3,
   "setting": "outpatient",
@@ -4362,8 +4361,8 @@
         {
           "id": "nslbp",
           "text": {
-            "zh-CN": "复发性非特异性（机械性）腰痛，伴非根性的臀部牵涉痛；无红旗征、无神经根受累——目前不需要影像或转诊，并给予安全网建议",
-            "en": "Recurrent non-specific (mechanical) low back pain with non-radicular referral to the buttock; no red flags and no nerve-root involvement — no imaging or referral now, with clear safety-netting"
+            "zh-CN": "复发性非特异性腰痛，臀部牵涉痛为非根性；无红旗征或神经根受累，目前不需影像或转诊，给予安全网建议",
+            "en": "Recurrent non-specific low back pain with non-radicular buttock referral; no red flags or nerve-root signs, so no imaging or referral now, with safety-netting"
           },
           "correct": true,
           "feedback": {
@@ -4374,8 +4373,8 @@
         {
           "id": "disc",
           "text": {
-            "zh-CN": "腰椎间盘突出伴坐骨神经痛，应尽快安排腰椎MRI",
-            "en": "Lumbar disc herniation with sciatica — arrange a lumbar MRI soon"
+            "zh-CN": "腰椎间盘突出压迫神经根，引起向臀部放射的坐骨神经痛：应尽快安排腰椎MRI，明确突出的节段与程度再治疗",
+            "en": "Lumbar disc herniation pressing on a nerve root and causing sciatica into the buttock — arrange a lumbar MRI soon to show the level and the size of the herniation"
           },
           "correct": false,
           "feedback": {
@@ -4487,7 +4486,7 @@
           "id": "kidney-yang",
           "text": {
             "zh-CN": "单纯肾阳虚衰，无外邪",
-            "en": "Kidney-yang decline alone, with no external pathogen"
+            "en": "Kidney-yang decline alone, with no external pathogen still present"
           },
           "correct": false,
           "feedback": {
@@ -4627,8 +4626,8 @@
         {
           "id": "adherence",
           "text": {
-            "zh-CN": "部分有效，主要受服药依从性（晚上漏服）和持续诱因（久坐、冷气、停了运动）限制；无危险信号，证候判断仍成立——维持评估，按班次调整服药与自我管理，继续商定的方案并再评估",
-            "en": "A partial response limited mainly by adherence (missed evening doses) and continuing exposure (long sitting in cold air-con, exercises stopped); no danger signs and the pattern still holds — keep the assessment, fit dosing and self-management to his shifts, continue the agreed plan and review again"
+            "zh-CN": "部分有效，主要受晚上漏服和持续诱因（久坐、冷气、停了运动）限制；无危险信号，证候仍成立——按班次调整服药与自我管理，继续原方案并再评估",
+            "en": "A partial response, limited by missed evening doses and continuing exposure (long sitting in cold air-con, exercises stopped); no danger signs and the pattern holds — fit dosing and self-management to his shifts, continue and review"
           },
           "correct": true,
           "feedback": {
@@ -4639,8 +4638,8 @@
         {
           "id": "wrong-pattern",
           "text": {
-            "zh-CN": "证候判断错误，应改辨为湿热，换用清热利湿方",
-            "en": "The pattern was wrong — re-label it as damp-heat and switch to a heat-clearing, damp-draining formula"
+            "zh-CN": "证候判断错误：服药后疼痛只降了两分，舌苔仍腻，说明是湿热而非寒湿——应改辨为湿热，换用四妙丸一类清热利湿方，停用温通药，两周后复诊看效果",
+            "en": "The pattern was wrong: two points of improvement and a still-greasy coating show damp-heat rather than cold-damp — re-label it, switch to a heat-clearing, damp-draining formula of the 四妙丸 type, drop the warming herbs and review in two weeks"
           },
           "correct": false,
           "feedback": {

@@ -12,8 +12,7 @@
   },
   "specialty": [
     "traditional-chinese-medicine",
-    "acupuncture",
-    "musculoskeletal"
+    "general-practice"
   ],
   "difficulty": 3,
   "setting": "outpatient",
@@ -4506,8 +4505,8 @@
         {
           "id": "nslbp",
           "text": {
-            "zh-CN": "复发性非特异性（机械性）腰痛，伴非根性的臀部牵涉痛；无红旗征、无神经根受累——目前不需要影像或转诊，并给予安全网建议",
-            "en": "Recurrent non-specific (mechanical) low back pain with non-radicular referral to the buttock; no red flags and no nerve-root involvement — no imaging or referral now, with clear safety-netting"
+            "zh-CN": "复发性非特异性腰痛，臀部牵涉痛为非根性；无红旗征或神经根受累，目前不需影像或转诊，给予安全网建议",
+            "en": "Recurrent non-specific low back pain with non-radicular buttock referral; no red flags or nerve-root signs, so no imaging or referral now, with safety-netting"
           },
           "correct": true,
           "feedback": {
@@ -4518,8 +4517,8 @@
         {
           "id": "disc",
           "text": {
-            "zh-CN": "腰椎间盘突出伴坐骨神经痛，应尽快安排腰椎MRI",
-            "en": "Lumbar disc herniation with sciatica — arrange a lumbar MRI soon"
+            "zh-CN": "腰椎间盘突出压迫神经根，引起向臀部放射的坐骨神经痛：应尽快安排腰椎MRI，明确突出的节段与程度再治疗",
+            "en": "Lumbar disc herniation pressing on a nerve root and causing sciatica into the buttock — arrange a lumbar MRI soon to show the level and the size of the herniation"
           },
           "correct": false,
           "feedback": {
@@ -4631,7 +4630,7 @@
           "id": "kidney-yang",
           "text": {
             "zh-CN": "单纯肾阳虚衰，无外邪",
-            "en": "Kidney-yang decline alone, with no external pathogen"
+            "en": "Kidney-yang decline alone, with no external pathogen still present"
           },
           "correct": false,
           "feedback": {
@@ -4752,19 +4751,15 @@
             "examined": "e-fu-neuro"
           },
           {
-            "all": [
+            "read": "dispensing-record"
+          },
+          {
+            "any": [
               {
-                "read": "dispensing-record"
+                "read": "medicine-bag"
               },
               {
-                "any": [
-                  {
-                    "read": "medicine-bag"
-                  },
-                  {
-                    "read": "sachet-count"
-                  }
-                ]
+                "read": "sachet-count"
               }
             ]
           }
@@ -4778,8 +4773,8 @@
         {
           "id": "label-error",
           "text": {
-            "zh-CN": "执行差错：标签（每日1次）与第2版处方（每日2次）不符，他只服了一半剂量——按无责原则上报调剂差错，更正标签并向他说明、致歉，按处方剂量继续，维持原评估",
-            "en": "An execution discrepancy: the label (once daily) does not match prescription version 2 (twice daily), so he has had half the intended dose — report it as a no-blame dispensing incident, have the label corrected, explain and apologise to him, continue at the prescribed dose and keep the assessment"
+            "zh-CN": "执行差错：标签（每日1次）与第2版（每日2次）不符，只服了一半剂量——无责上报，更正标签，说明并致歉，按处方剂量继续",
+            "en": "An execution error: the label says once daily, version 2 twice daily, so he has had half the dose — report it without blame, correct the label, explain and apologise, and continue at the prescribed dose"
           },
           "correct": true,
           "feedback": {
@@ -4790,8 +4785,8 @@
         {
           "id": "adherence",
           "text": {
-            "zh-CN": "他忘了吃晚上那包：做依从性教育",
-            "en": "He forgot the evening doses: counsel him on adherence"
+            "zh-CN": "他是忘了吃晚上那包：标签和处方都写得清楚，问题在依从性——做依从性教育，手机设提醒，把药包放在床头，按原方案继续，下周再清点药包",
+            "en": "He has been forgetting the evening sachet: the label and the prescription are clear, so this is adherence — counsel him, set a phone reminder, keep the sachets by his bed, continue the plan and count the sachets again next week"
           },
           "correct": false,
           "feedback": {
@@ -6419,7 +6414,7 @@
         ]
       },
       {
-        "text": "一天吃几包？",
+        "text": "你一天是吃几包的？",
         "locale": "zh-CN",
         "expect": [
           "h-fu-how-taken"

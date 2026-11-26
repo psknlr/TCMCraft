@@ -13,7 +13,7 @@
   "specialty": [
     "traditional-chinese-medicine",
     "gastroenterology",
-    "family-medicine"
+    "general-practice"
   ],
   "difficulty": 3,
   "setting": "outpatient",
@@ -3088,8 +3088,8 @@
         {
           "id": "stomach-yin",
           "text": {
-            "zh-CN": "胃阴不足",
-            "en": "Stomach yin deficiency"
+            "zh-CN": "胃阴不足，胃失和降",
+            "en": "Stomach yin deficiency, with the stomach failing to descend"
           },
           "correct": false,
           "feedback": {
@@ -3100,8 +3100,8 @@
         {
           "id": "liver-stomach",
           "text": {
-            "zh-CN": "肝胃不和",
-            "en": "Liver–stomach disharmony"
+            "zh-CN": "肝气犯胃，肝胃不和",
+            "en": "Liver qi invading the stomach: liver–stomach disharmony"
           },
           "correct": false,
           "feedback": {
@@ -3141,8 +3141,8 @@
         {
           "id": "revise",
           "text": {
-            "zh-CN": "接受意见的实质：开具处方第2版（去掉甘草，或减至3 g并写明监测），作废第1版，写明理由；请家庭医生两周后复查血压与血钾",
-            "en": "Accept the substance of the query: issue version 2 (liquorice left out, or reduced to 3 g with the monitoring written on it), cancel version 1 and record why; ask his GP to recheck blood pressure and potassium in two weeks"
+            "zh-CN": "接受意见：签发去掉甘草、或减至3 g并写明监测的第2版，作废第1版；请家庭医生两周后复查血压与血钾",
+            "en": "Accept the query: sign a version 2 that leaves the liquorice out, or cuts it to 3 g with the monitoring written on it; cancel version 1; ask his GP to recheck blood pressure and potassium in two weeks"
           },
           "correct": true,
           "feedback": {
@@ -3153,8 +3153,8 @@
         {
           "id": "override",
           "text": {
-            "zh-CN": "6 g在药典剂量范围内，照第1版调剂",
-            "en": "6 g is within the Pharmacopoeia range: dispense version 1 as written"
+            "zh-CN": "6 g在药典剂量范围内，他服氢氯噻嗪多年也从未出过问题：回复药房照第1版调剂，在处方上注明审方意见已阅、由处方医师负责",
+            "en": "6 g is within the Pharmacopoeia range and he has taken hydrochlorothiazide for years without trouble: tell the dispensary to fill version 1 as written, noting on it that the query was read and the prescriber takes responsibility"
           },
           "correct": false,
           "feedback": {
@@ -3220,8 +3220,8 @@
         {
           "id": "hidden-liquorice",
           "text": {
-            "zh-CN": "隐藏的甘草来源：每天一瓶廿四味凉茶加甘草梅，与噻嗪类利尿剂相加，出现低钾、血压升高、水肿、抽筋。停凉茶与甘草梅；确保他的处方不含甘草（第2版已去掉则维持，第2版保留3 g则开不含甘草的第3版）；当天告知家庭医生由她处理血钾与降压药；胃镜良性，继续调理",
-            "en": "A hidden source of liquorice: a bottle of 廿四味 herbal tea every day plus liquorice plums, adding to the thiazide, with low potassium, higher blood pressure, swelling and cramps. Stop the tea and the plums; make sure his prescription contains no liquorice (keep version 2 if it left it out; issue a version 3 without it if version 2 kept 3 g); tell his GP today, who manages the potassium and the antihypertensives; the endoscopy is benign, so carry on treating the digestion"
+            "zh-CN": "隐藏的甘草：每天的廿四味凉茶和甘草梅与噻嗪类利尿剂相加。停凉茶与甘草梅，处方不含甘草（第2版留了3 g就开第3版），当天告知家庭医生",
+            "en": "Hidden liquorice: a daily 廿四味 herbal tea and liquorice plums, adding to the thiazide. Stop both, keep his prescription free of liquorice (a version 3 without it if version 2 kept 3 g), and tell his GP today"
           },
           "correct": true,
           "feedback": {
@@ -3244,8 +3244,8 @@
         {
           "id": "thiazide",
           "text": {
-            "zh-CN": "是利尿剂的问题：叫他停氢氯噻嗪",
-            "en": "It's the diuretic: tell him to stop the hydrochlorothiazide"
+            "zh-CN": "是利尿剂的问题：氢氯噻嗪会排钾，血钾已降到3.3，脚踝水肿、血压升高也说明它不合适——叫他今天起停氢氯噻嗪，中药照服，下周复查血钾与血压",
+            "en": "It's the diuretic: hydrochlorothiazide wastes potassium, which is now 3.3, and the swollen ankles and higher blood pressure show it is not suiting him — tell him to stop it today, keep the herbs, and recheck next week"
           },
           "correct": false,
           "feedback": {

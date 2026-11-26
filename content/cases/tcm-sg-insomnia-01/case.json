@@ -13,7 +13,7 @@
   "specialty": [
     "traditional-chinese-medicine",
     "sleep-medicine",
-    "family-medicine"
+    "general-practice"
   ],
   "difficulty": 3,
   "setting": "outpatient",
@@ -3152,8 +3152,8 @@
         {
           "id": "heart-kidney",
           "text": {
-            "zh-CN": "心肾不交",
-            "en": "Heart and kidney failing to communicate"
+            "zh-CN": "心肾不交，阴虚火旺扰神",
+            "en": "Heart and kidney failing to communicate, with deficiency fire disturbing the spirit"
           },
           "correct": false,
           "feedback": {
@@ -3200,8 +3200,8 @@
         {
           "id": "discuss",
           "text": {
-            "zh-CN": "与他讨论：说明支持与反对两种证候的证据（无舌红苔黄、口苦、脉弦数；有舌淡齿痕、脉细弱、便溏、心悸、月经多），商定以心脾两虚为主、兼顾压力的方案，并在病历中记录双方意见",
-            "en": "Discuss it with him: set out the evidence for and against both patterns (no red tongue, yellow coating, bitter taste or wiry rapid pulse; a pale tooth-marked tongue, thready weak pulse, loose stools, palpitations and heavy periods), agree a plan centred on heart–spleen deficiency that also addresses the stress, and record both views in the notes"
+            "zh-CN": "与何医生讨论两种证候各自的证据，商定以心脾两虚为主、兼顾压力的方案，并在病历中记录双方意见",
+            "en": "Discuss the evidence for each pattern with Dr Ho, agree a plan centred on heart–spleen deficiency that also addresses her stress, and record both views in the notes"
           },
           "correct": true,
           "feedback": {
@@ -3236,8 +3236,8 @@
         {
           "id": "combine",
           "text": {
-            "zh-CN": "两个方合在一起开，两种意见都照顾到",
-            "en": "Combine both formulas so both views are covered"
+            "zh-CN": "把丹栀逍遥散和归脾汤合成一方：清肝泻火与补益心脾兼顾，两种意见都照顾到，也不必在病历中留下分歧",
+            "en": "Merge Dan Zhi Xiao Yao San and Gui Pi Tang into one prescription, clearing liver fire while tonifying heart and spleen, so that both views are covered and no disagreement is left in the notes"
           },
           "correct": false,
           "feedback": {
@@ -3279,8 +3279,8 @@
         {
           "id": "continue-spaced",
           "text": {
-            "zh-CN": "继续归脾汤与睡眠计划；铁剂照家庭医生医嘱服用，中药不能代替铁剂；铁剂与茶、奶茶和中药颗粒间隔至少两小时；配合妇科转诊",
-            "en": "Continue Gui Pi Tang and the sleep plan; keep the iron as her GP prescribed — herbs do not replace it; take the iron at least two hours apart from tea, milk tea and the granules; support the gynaecology referral"
+            "zh-CN": "继续归脾汤与睡眠计划；铁剂照家庭医生医嘱服用，与茶、奶茶及中药颗粒间隔至少两小时",
+            "en": "Continue Gui Pi Tang and the sleep plan; take the iron as her GP prescribed, at least two hours apart from tea, milk tea and the granules"
           },
           "correct": true,
           "feedback": {
@@ -3303,8 +3303,8 @@
         {
           "id": "stop-herbs",
           "text": {
-            "zh-CN": "开始补铁了，停掉中药",
-            "en": "She is on iron now: stop the herbs"
+            "zh-CN": "既然开始补铁，铁剂和中药颗粒可能相互影响吸收：为了安全先停掉中药，等贫血纠正后再恢复",
+            "en": "She is on iron now, and the granules could interfere with its absorption: stop the herbs to be safe and restart them once the anaemia is corrected"
           },
           "correct": false,
           "feedback": {

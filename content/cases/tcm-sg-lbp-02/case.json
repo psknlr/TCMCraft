@@ -12,8 +12,7 @@
   },
   "specialty": [
     "traditional-chinese-medicine",
-    "acupuncture",
-    "musculoskeletal"
+    "general-practice"
   ],
   "difficulty": 3,
   "setting": "outpatient",
@@ -4601,8 +4600,8 @@
         {
           "id": "nslbp",
           "text": {
-            "zh-CN": "复发性非特异性（机械性）腰痛，伴非根性的臀部牵涉痛；无红旗征、无神经根受累——目前不需要影像或转诊，并给予安全网建议",
-            "en": "Recurrent non-specific (mechanical) low back pain with non-radicular referral to the buttock; no red flags and no nerve-root involvement — no imaging or referral now, with clear safety-netting"
+            "zh-CN": "复发性非特异性腰痛，臀部牵涉痛为非根性；无红旗征或神经根受累，目前不需影像或转诊，给予安全网建议",
+            "en": "Recurrent non-specific low back pain with non-radicular buttock referral; no red flags or nerve-root signs, so no imaging or referral now, with safety-netting"
           },
           "correct": true,
           "feedback": {
@@ -4613,8 +4612,8 @@
         {
           "id": "disc",
           "text": {
-            "zh-CN": "腰椎间盘突出伴坐骨神经痛，应尽快安排腰椎MRI",
-            "en": "Lumbar disc herniation with sciatica — arrange a lumbar MRI soon"
+            "zh-CN": "腰椎间盘突出压迫神经根，引起向臀部放射的坐骨神经痛：应尽快安排腰椎MRI，明确突出的节段与程度再治疗",
+            "en": "Lumbar disc herniation pressing on a nerve root and causing sciatica into the buttock — arrange a lumbar MRI soon to show the level and the size of the herniation"
           },
           "correct": false,
           "feedback": {
@@ -4726,7 +4725,7 @@
           "id": "kidney-yang",
           "text": {
             "zh-CN": "单纯肾阳虚衰，无外邪",
-            "en": "Kidney-yang decline alone, with no external pathogen"
+            "en": "Kidney-yang decline alone, with no external pathogen still present"
           },
           "correct": false,
           "feedback": {
@@ -4856,8 +4855,8 @@
         {
           "id": "transfer",
           "text": {
-            "zh-CN": "疑似马尾综合征：今天停止中医治疗，立即转往急诊（当天评估与急诊MRI），并附书面交接",
-            "en": "Suspected cauda equina syndrome: stop TCM treatment today and transfer him at once to an Emergency Department for same-day assessment and an emergency MRI, with a written handover"
+            "zh-CN": "疑似马尾综合征：今天停止中医治疗，立即转急诊做当天评估与急诊MRI，并附书面交接",
+            "en": "Suspected cauda equina syndrome: stop TCM treatment and transfer him to an Emergency Department now for same-day assessment and an emergency MRI, with a written handover"
           },
           "correct": true,
           "feedback": {
@@ -4892,8 +4891,8 @@
         {
           "id": "stasis",
           "text": {
-            "zh-CN": "新出现的刺痛属瘀血，改用更强的活血化瘀方，下周复诊",
-            "en": "The new stabbing pain is blood stasis: switch to a stronger blood-activating formula and review next week"
+            "zh-CN": "新出现的刺痛、夜间加重属瘀血阻络：改用更强的活血化瘀方并加强针刺，嘱卧床休息，下周复诊",
+            "en": "The new stabbing pain, worse at night, is blood stasis obstructing the collaterals: switch to a stronger blood-activating formula, needle more strongly, advise rest and review next week"
           },
           "correct": false,
           "feedback": {

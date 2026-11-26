@@ -12,8 +12,7 @@
   },
   "specialty": [
     "traditional-chinese-medicine",
-    "acupuncture",
-    "musculoskeletal"
+    "general-practice"
   ],
   "difficulty": 3,
   "setting": "outpatient",
@@ -4634,8 +4633,8 @@
         {
           "id": "nslbp",
           "text": {
-            "zh-CN": "复发性非特异性（机械性）腰痛，伴非根性的臀部牵涉痛；无红旗征、无神经根受累——目前不需要影像或转诊，并给予安全网建议",
-            "en": "Recurrent non-specific (mechanical) low back pain with non-radicular referral to the buttock; no red flags and no nerve-root involvement — no imaging or referral now, with clear safety-netting"
+            "zh-CN": "复发性非特异性腰痛，臀部牵涉痛为非根性；无红旗征或神经根受累，目前不需影像或转诊，给予安全网建议",
+            "en": "Recurrent non-specific low back pain with non-radicular buttock referral; no red flags or nerve-root signs, so no imaging or referral now, with safety-netting"
           },
           "correct": true,
           "feedback": {
@@ -4646,8 +4645,8 @@
         {
           "id": "disc",
           "text": {
-            "zh-CN": "腰椎间盘突出伴坐骨神经痛，应尽快安排腰椎MRI",
-            "en": "Lumbar disc herniation with sciatica — arrange a lumbar MRI soon"
+            "zh-CN": "腰椎间盘突出压迫神经根，引起向臀部放射的坐骨神经痛：应尽快安排腰椎MRI，明确突出的节段与程度再治疗",
+            "en": "Lumbar disc herniation pressing on a nerve root and causing sciatica into the buttock — arrange a lumbar MRI soon to show the level and the size of the herniation"
           },
           "correct": false,
           "feedback": {
@@ -4759,7 +4758,7 @@
           "id": "kidney-yang",
           "text": {
             "zh-CN": "单纯肾阳虚衰，无外邪",
-            "en": "Kidney-yang decline alone, with no external pathogen"
+            "en": "Kidney-yang decline alone, with no external pathogen still present"
           },
           "correct": false,
           "feedback": {
@@ -4906,8 +4905,8 @@
         {
           "id": "heat",
           "text": {
-            "zh-CN": "寒湿化热，转为湿热（温热药、整天贴暖贴、天气炎热加上榴莲、啤酒和油炸食物）；无发热等危险信号——停温热方与暖贴，开具清热利湿的新版本处方，饮食建议，一周后再评估",
-            "en": "Cold-damp has transformed into damp-heat (a warming formula, all-day heat patches, hot weather, durian, beer and fried food); no fever or other danger signs — stop the warming formula and the heat patches, issue a new prescription version that clears heat and drains damp, give diet advice, and review in a week"
+            "zh-CN": "寒湿化热（温热药、整天贴暖贴、天热加榴莲啤酒油炸）；无危险信号——停温热方与暖贴，开清热利湿的新版本，饮食建议，一周后复查",
+            "en": "Cold-damp turned to damp-heat (warming formula, all-day heat patches, hot weather, durian, beer, fried food); no danger signs — stop the warming formula and patches, issue a heat-clearing version, give diet advice, review in a week"
           },
           "correct": true,
           "feedback": {
@@ -4930,8 +4929,8 @@
         {
           "id": "infection",
           "text": {
-            "zh-CN": "腰部热痛加黄苔，是脊柱感染，应转急诊",
-            "en": "Hot back pain with a yellow coating means a spinal infection: send him to the Emergency Department"
+            "zh-CN": "腰部热痛、舌红苔黄、脉数，又刚做过针刺，提示针刺部位深部感染或脊柱感染：今天停止所有治疗，立即转急诊做血液检查和急诊MRI",
+            "en": "Hot back pain with a red tongue, yellow coating and rapid pulse so soon after needling points to a deep needle-site or spinal infection: stop all treatment today and send him to the Emergency Department for bloods and an emergency MRI"
           },
           "correct": false,
           "feedback": {

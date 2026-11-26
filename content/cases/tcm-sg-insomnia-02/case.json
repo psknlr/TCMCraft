@@ -13,7 +13,7 @@
   "specialty": [
     "traditional-chinese-medicine",
     "sleep-medicine",
-    "family-medicine"
+    "general-practice"
   ],
   "difficulty": 3,
   "setting": "outpatient",
@@ -3643,8 +3643,8 @@
         {
           "id": "heart-kidney",
           "text": {
-            "zh-CN": "心肾不交",
-            "en": "Heart and kidney failing to communicate"
+            "zh-CN": "心肾不交，阴虚火旺扰神",
+            "en": "Heart and kidney failing to communicate, with deficiency fire disturbing the spirit"
           },
           "correct": false,
           "feedback": {
@@ -3691,8 +3691,8 @@
         {
           "id": "discuss",
           "text": {
-            "zh-CN": "与他讨论：说明支持与反对两种证候的证据（无舌红苔黄、口苦、脉弦数；有舌淡齿痕、脉细弱、便溏、心悸、月经多），商定以心脾两虚为主、兼顾压力的方案，并在病历中记录双方意见",
-            "en": "Discuss it with him: set out the evidence for and against both patterns (no red tongue, yellow coating, bitter taste or wiry rapid pulse; a pale tooth-marked tongue, thready weak pulse, loose stools, palpitations and heavy periods), agree a plan centred on heart–spleen deficiency that also addresses the stress, and record both views in the notes"
+            "zh-CN": "与何医生讨论两种证候各自的证据，商定以心脾两虚为主、兼顾压力的方案，并在病历中记录双方意见",
+            "en": "Discuss the evidence for each pattern with Dr Ho, agree a plan centred on heart–spleen deficiency that also addresses her stress, and record both views in the notes"
           },
           "correct": true,
           "feedback": {
@@ -3727,8 +3727,8 @@
         {
           "id": "combine",
           "text": {
-            "zh-CN": "两个方合在一起开，两种意见都照顾到",
-            "en": "Combine both formulas so both views are covered"
+            "zh-CN": "把丹栀逍遥散和归脾汤合成一方：清肝泻火与补益心脾兼顾，两种意见都照顾到，也不必在病历中留下分歧",
+            "en": "Merge Dan Zhi Xiao Yao San and Gui Pi Tang into one prescription, clearing liver fire while tonifying heart and spleen, so that both views are covered and no disagreement is left in the notes"
           },
           "correct": false,
           "feedback": {
@@ -3771,8 +3771,8 @@
         {
           "id": "diary",
           "text": {
-            "zh-CN": "以日记（每天早上、看手表前写）作为治疗依据，谨慎看待手表：消费级手表靠动作与心率推算，失眠者躺着不动常被算作睡着，深睡与分数也不可靠。两者都不是“真值”，差距本身有意义；而手表已经让她卧床更久",
-            "en": "Use the diary — kept each morning before she looks at the watch — as the working measure, and read the watch with caution: a consumer tracker infers sleep from movement and heart rate, so lying still awake often counts as sleep in insomnia, and its deep-sleep and score figures are unreliable. Neither is ground truth, and the gap itself is informative — and the watch has already lengthened her time in bed"
+            "zh-CN": "以每天早上看手表前写的睡眠日记作为治疗依据，谨慎看待手表：消费级手表常把躺着清醒算作睡着，两者都不是真值",
+            "en": "Work from the diary, written each morning before she looks at the watch, and read the watch with caution: a consumer tracker often scores lying awake as sleep, and neither is ground truth"
           },
           "correct": true,
           "feedback": {
@@ -3783,8 +3783,8 @@
         {
           "id": "watch",
           "text": {
-            "zh-CN": "手表是客观数据：她其实睡了快7个小时，是睡眠感知错误——安慰她，逐步结束治疗",
-            "en": "The watch is objective: she actually sleeps nearly 7 hours — sleep-state misperception; reassure her and wind treatment down"
+            "zh-CN": "手表整夜记录心率和动作，是客观数据：她其实睡了快7个小时，属于睡眠感知错误——安慰她，并逐步减少直至结束治疗",
+            "en": "The watch records heart rate and movement all night, so it is the objective measure: she actually sleeps nearly 7 hours — sleep-state misperception; reassure her and wind the treatment down"
           },
           "correct": false,
           "feedback": {
@@ -3850,8 +3850,8 @@
         {
           "id": "coordinate",
           "text": {
-            "zh-CN": "药物—中药核查：唑吡坦10毫克加睡前安神中药后，夜里站不稳撞伤、早上头昏仍开车。改你自己能改的（暂停睡前那包），给夜间和早上的安全建议，当天联系开药医生并附中药清单、事件与睡眠时间表；不自行停用或改动他的药；恢复睡眠时间表",
-            "en": "Herb–drug review: zolpidem 10 mg with the bedtime sachet of sedating herbs has been followed by unsteadiness and a knock at night and by grogginess while she drives. Change what is yours (hold the bedtime sachet), give night and morning safety advice, and contact the prescriber the same day with the herb list, the events and the sleep schedule; do not stop or change his medicine yourself; restart the sleep schedule"
+            "zh-CN": "暂停睡前那包安神中药，给夜间起身与晨起驾车的安全建议，当天联系开唑吡坦的医生并附中药清单与事件经过；不自行改动他开的药",
+            "en": "Hold the bedtime sachet of sedating herbs, give safety advice for getting up at night and driving in the morning, and contact the zolpidem prescriber the same day with the herb list and the events; do not change his medicine yourself"
           },
           "correct": true,
           "feedback": {
@@ -3862,8 +3862,8 @@
         {
           "id": "herbs-instead",
           "text": {
-            "zh-CN": "叫她停用唑吡坦，改靠中药",
-            "en": "Tell her to stop the zolpidem and rely on the herbs"
+            "zh-CN": "唑吡坦会成瘾、副作用又多，中药更安全：叫她今晚起停用唑吡坦，睡前改服两包安神中药，一周后复诊看效果，并写信告诉开药医生",
+            "en": "Zolpidem is habit-forming and has more side effects, and herbs are safer: tell her to stop it tonight and take two sachets of the sedating herbs at bedtime instead, review her in a week, and write to the prescriber to explain the change"
           },
           "correct": false,
           "feedback": {
