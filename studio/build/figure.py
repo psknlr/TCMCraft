@@ -3,7 +3,7 @@ from dress import *
 from kit import *
 
 TURN = 100
-SHIRT = {"tan": (1, 1, 1), "lim": (1.9, 1.45, 1.25), "ong": (1.35, 1.32, .92)}
+SHIRT = {"tan": (1, 1, 1), "lim": (4.2, 1.2, .85), "ong": (3.4, 1.7, .72)}
 
 
 class Figure:

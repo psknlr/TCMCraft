@@ -58,11 +58,12 @@ export function white(lamp: Lamp, adapt: number): RGB {
   return c.map((x) => Math.pow(x / y, 1 - adapt)) as RGB;
 }
 export const LUT = { blood: 24, coat: 16, yellow: 6, b0: 0.004, b1: 0.14, coatMax: 0.40 };
-/** Every mixture of blood, coating and stain under one lamp, relative to white paper there; square-root coded, for the card. */
+/** A congested, red tongue is fed faster than it uses oxygen, so its blood is brighter (authored, not measured).
+ * Every mixture of blood, coating and stain under one lamp, relative to white paper there; square-root coded, for the card. */
 export function lut(lamp: Lamp): Uint8Array {
   const { blood, coat, yellow } = LUT, o = new Uint8Array(blood * yellow * coat * 4), w = toRGB(xyz(null, LAMPS[lamp])).map((x) => Math.max(x, 0.02));
   for (let z = 0; z < yellow; z++) for (let y = 0; y < coat; y++) for (let x = 0; x < blood; x++) {
-    const f = LUT.b0 * Math.pow(LUT.b1 / LUT.b0, x / (blood - 1)), t = LUT.coatMax * (y / (coat - 1)) ** 2, c = toRGB(xyz(reflectance(f, t, z / (yellow - 1)), LAMPS[lamp])), i = (y * blood * yellow + z * blood + x) * 4;
+    const f = LUT.b0 * Math.pow(LUT.b1 / LUT.b0, x / (blood - 1)), t = LUT.coatMax * (y / (coat - 1)) ** 2, c = toRGB(xyz(reflectance(f, t, z / (yellow - 1), 0.72 + 0.22 * Math.min(1, Math.max(0, (f - 0.048) / 0.04))), LAMPS[lamp])), i = (y * blood * yellow + z * blood + x) * 4;
     for (let k = 0; k < 3; k++) o[i + k] = Math.round(255 * Math.sqrt(Math.min(1, Math.max(0, c[k] / w[k]))));
     o[i + 3] = 255;
   }

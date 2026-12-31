@@ -13,10 +13,10 @@ import type { Two } from "../data/types.ts";
 
 type Mark = { at: V3; n: V3; deep: V3 };
 type Tool = "feel" | "swab" | "needle" | "out" | "press";
-/** Where he is sore: in the tense muscle beside L4 to S1, more on the right, as the record says. */
+/** Where he is sore: in the tense muscle beside L3 to L5, more on the right, as the record says. */
 export function sore(m: Record<string, Mark>, f: Field): { at: V3; n: V3 }[] {
   const y4 = m["sp-L4"].at[1], y5 = m["sp-L5"].at[1], c = m["sp-L4"].at[0], q = (x: number, y: number) => { const a = f.at(x, y); return { at: a.p, n: a.n }; };
-  return [q(c - 0.048, y4 + 0.022), q(c - 0.034, y5 + 0.030), q(c + 0.046, y4 + 0.024)];
+  return [q(c - 0.047, y4 - 0.018), q(c - 0.023, y5 + 0.004), q(c + 0.047, y4 - 0.012)]; // over muscle, clear of the iliac crests
 }
 export abstract class BackWork extends Work {
   field!: Field; marksOf!: Record<string, Mark>; body!: Mesh; protected hands: Record<string, Prop[]> = {}; protected aim: { p: V3; n: V3 } | null = null; protected smooth: { p: V3; n: V3 } | null = null; protected mm = 1; see = 0; protected toward: V3 = [1, 0, 0];
@@ -34,7 +34,7 @@ export abstract class BackWork extends Work {
   protected show(name: string | null, m?: M4): void { for (const [k, v] of Object.entries(this.hands)) for (const p of v) { p.hidden = k !== name; if (k === name && m) p.model = m; } }
   protected follow(dt: number): { p: V3; n: V3 } | null {
     if (!this.aim) { this.smooth = null; return null; } const a = this.aim, s = this.smooth ?? a, k = 1 - Math.exp(-dt * 22);
-    this.smooth = { p: mad(s.p, sub(a.p, s.p), k), n: unit(mad(s.n, sub(a.n, s.n), k)) }; const e = this.s.cam(this.s.view).eye, d = sub(this.smooth.p, e); this.toward = unit([d[0], d[1], 0]); return this.smooth;
+    this.smooth = { p: mad(s.p, sub(a.p, s.p), k), n: unit(mad(s.n, sub(a.n, s.n), k)) }; const e = this.s.cam(this.s.view).eye, d = sub(this.smooth.p, e); const q = Math.hypot(d[0], d[1]) || 1, c = 0.5, o = 0.866; this.toward = [(d[0] * c - d[1] * o) / q, (d[0] * o + d[1] * c) / q, 0]; return this.smooth; // the arm comes in from the worker's right, not from the camera
   }
   leave(): void { this.aim = null; this.show(null); }
   /** What the fingertips meet there. Bones are the atlas's, fitted under this skin. */

@@ -192,8 +192,10 @@ export class Renderer {
     this.marks.slice(0, 16).forEach((m, i) => { mk.set([...m.at, m.r], i * 4); mc.set([...m.c, m.a], i * 4); });
     p.i("uMarkN", n).v4("uMarks[0]", mk).v4("uMarkC[0]", mc).f("uPress", ...this.press.at, this.press.radius).f("uPressN", ...this.press.dir, this.press.depth).m("uModel", ID).f("uSee", this.xray);
     const b2 = (p as unknown as { unit: number }).unit;
-    for (const sc of this.scenes) for (const m of sc.meshes) {
+    // looked through, his far side closes the view behind the bones, then his near side lies over them like glass
+    for (const see of this.xray > 0 ? [-1, this.xray] : [0]) for (const sc of this.scenes) for (const m of sc.meshes) {
       if (m.hidden || m.kind !== "skin") continue;
+      if (see) { p.f("uSee", see); gl.cullFace(see < 0 ? gl.FRONT : gl.BACK); if (see < 0) { gl.disable(gl.BLEND); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0, -30000); gl.depthMask(false); } else { gl.depthMask(true); gl.enable(gl.BLEND); gl.disable(gl.POLYGON_OFFSET_FILL); } } // ahead of the pillow he sinks into
       const dir = sc.dir, f = `${dir}/${sc.meta.skin[m.name]}`;
       (p as unknown as { unit: number }).unit = b2;
       p.tex("uAlb", this.tileOf(f, "col") ?? this.white).tex("uRel", this.tileOf(f, "rel") ?? this.white).tex("uMicro", this.tileOf("tiles/leather", "rel") ?? this.white).tex("uLight", (this.tongue?.under ? m.light2 : null) ?? m.light ?? this.white);
@@ -202,7 +204,7 @@ export class Renderer {
       gl.drawElements(gl.TRIANGLES, m.count, m.type, 0);
       this.stats.draws++; this.stats.tris += m.count / 3;
     }
-    if (this.xray > 0) { gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); }
+    if (this.xray > 0) { gl.disable(gl.BLEND); gl.cullFace(gl.BACK); gl.disable(gl.CULL_FACE); }
     p.f("uSee", 0).i("uMarkN", 0).f("uPress", 0, 0, 0, 1).f("uPressN", 0, 0, -1, 0).f("uMorph", 0, 0, 0, 0).f("uGlow", 20);
     for (const q of this.props) {
       if (q.hidden || !q.look.skin) continue;
@@ -213,10 +215,10 @@ export class Renderer {
     }
     // ---- the tongue
     if (this.tongue) {
-      const t = this.tongue;
+      const t = this.tongue, colours = this.table(this.tongueLamp); // made before anything is bound
       p = this.room(this.pr.tongue.use()).m("uVP", vp).m("uShadowVP", svp).m("uModel", ID).f("uPress", 0, 0, 0, 0).f("uLamp", ...this.lamp.at, this.lamp.power).f("uLampC", ...this.lamp.colour).f("uLampN", ...this.lamp.dir);
       p.f("uA", t.blood, t.edge, t.tip, t.wet).f("uB", t.coat, t.greasy, t.yellow, t.stain).f("uC2", t.teeth, t.veins, t.swell, (this.scenes.find((q) => q.meta.mouth)?.meta.mouth.long ?? [101, 62])[t.under ? 1 : 0]).i("uScrN", Math.min(6, t.scrape.length));
-      const sc6 = new Float32Array(24); t.scrape.slice(-6).forEach((c, i) => sc6.set(c, i * 4)); p.v4("uScr[0]", sc6).tex("uLut", this.table(this.tongueLamp));
+      const sc6 = new Float32Array(24); t.scrape.slice(-6).forEach((c, i) => sc6.set(c, i * 4)); p.v4("uScr[0]", sc6).tex("uLut", colours);
       const b4 = (p as unknown as { unit: number }).unit;
       for (const sc of this.scenes) for (const m of sc.meshes) if (m.kind === "tongue" && !m.hidden && (m.name === "under") === t.under) {
         (p as unknown as { unit: number }).unit = b4;
@@ -227,7 +229,7 @@ export class Renderer {
     // ---- eyes
     const ball = (this.ball ??= this.geo(sphere(40, 28)));
     for (const sc of this.scenes) if (sc.meta.eyes) {
-      p = this.room(this.pr.eye.use()).m("uVP", vp).m("uShadowVP", svp).f("uLo", 0, 0, 0).f("uExt", 1, 1, 1).f("uMorph", 0, 0, 0, 0).f("uGaze", ...glance(this.person.gaze)).f("uUp", 0, 0, 1).f("uIris", 0.030, 0.0135, 0.0060).f("uPupil", this.person.pupil);
+      p = this.room(this.pr.eye.use()).m("uVP", vp).m("uShadowVP", svp).f("uLo", 0, 0, 0).f("uExt", 1, 1, 1).f("uMorph", 0, 0, 0, 0).f("uGaze", ...glance(this.person.gaze)).f("uUp", 0, 0, 1).f("uIris", 0.020, 0.0088, 0.0042).f("uPupil", this.person.pupil);
       gl.bindVertexArray(ball.vao);
       for (const e of sc.meta.eyes as { at: V3; r: number }[]) { p.f("uC", ...e.at).f("uR", e.r).m("uModel", new Float32Array([e.r, 0, 0, 0, 0, e.r, 0, 0, 0, 0, e.r, 0, ...e.at, 1])); gl.drawElements(gl.TRIANGLES, ball.count, ball.type, 0); this.stats.draws++; }
     }

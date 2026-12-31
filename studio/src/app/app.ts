@@ -19,16 +19,16 @@ export const PLACES: { id: Place; t: Two; make: (d: Desk) => Work; when: (c: Cas
   { id: "tuina", t: T("Tuina", "推拿"), make: (d) => new TuinaWork(d), when: (c, r) => !!c.acts.tuina && !r },
   { id: "dispense", t: T("Dispensary", "药房"), make: (d) => new DispenseWork(d), when: (_c, r) => !r },
 ];
-export interface Options { assets: string; /** How the packed scenes are named where they are served: ".bin" on the page, ".bin.gz" beside the engine. */ zipped?: string; caseId?: string; lang?: Lang; /** Inside ClinicalCraft: one case, no picker. */ inside?: boolean; onStep?: (interventionId: string) => void; onFound?: (findingId: string) => void; onEnd?: () => void }
-export interface Mounted { dispose(): void; resize(): void; pause(on: boolean): void; go(p: Place): Promise<void> }
+export interface Options { assets: string; /** How the packed scenes are named where they are served: ".bin" on the page, ".bin.gz" beside the engine. */ zipped?: string; caseId?: string; review?: boolean; lang?: Lang; /** Inside ClinicalCraft: one case, no picker. */ inside?: boolean; onStep?: (interventionId: string) => void; onFound?: (findingId: string) => void; onEnd?: () => void }
+export interface Mounted { dispose(): void; resize(): void; pause(on: boolean): void; go(p: Place): Promise<void>; /** What to put back after a reload. */ state(): { caseId: string; review: boolean; lang: Lang } }
 
 export function mount(root: HTMLElement, o: Options): Mounted {
-  let lang: Lang = o.lang ?? (navigator.language?.startsWith("zh") ? "zh" : "en"), facts = CASES.find((c) => c.id === (o.caseId ?? "tcm-sg-lbp-01")) ?? CASES[0], review = false, place: Place = "look", work: Work | null = null, turn = 0, stage: Stage;
+  let lang: Lang = o.lang ?? (navigator.language?.startsWith("zh") ? "zh" : "en"), facts = CASES.find((c) => c.id === (o.caseId ?? "tcm-sg-lbp-01")) ?? CASES[0], review = !!o.review, place: Place = "look", work: Work | null = null, turn = 0, stage: Stage;
   const done = new Map<string, Two>(), t = (x: Two | undefined): string => (x ? x[lang] : "");
   const canvas = h("canvas", { class: "view", tabindex: "0" }), say = h("p", { class: "say", role: "status", "aria-live": "polite" }), load = h("div", { class: "load" }), panel = h("aside", { class: "panel" }), nav = h("nav", { class: "places" }), top = h("header", { class: "top" }), rec = h("details", { class: "rec" });
   root.classList.add("tcm-studio"); root.replaceChildren(h("div", { class: "scene" }, canvas, say, load, nav), h("div", { class: "side" }, top, panel, rec));
   try { stage = new Stage(canvas, o.assets, undefined, o.zipped); }
-  catch { load.replaceChildren(h("p", { text: lang === "en" ? "This needs WebGL 2, which this browser does not offer." : "需要支持WebGL 2的浏览器。" })); return { dispose() {}, resize() {}, pause() {}, go: async () => {} }; }
+  catch { load.replaceChildren(h("p", { text: lang === "en" ? "This needs WebGL 2, which this browser does not offer." : "需要支持WebGL 2的浏览器。" })); return { dispose() {}, resize() {}, pause() {}, go: async () => {}, state: () => ({ caseId: facts.id, review, lang }) }; }
   const desk: Desk = {
     stage, get facts() { return facts; }, get review() { return review; }, lang: () => lang, t,
     say: (x, tone) => { say.textContent = t(x); say.dataset.tone = tone ?? ""; say.classList.add("on"); },
@@ -60,6 +60,6 @@ export function mount(root: HTMLElement, o: Options): Mounted {
   }
   function red(_: Work): void { /* the reaction case's skin is shown on its tongue and in words; its back is not needled again */ }
   const ro = new ResizeObserver(() => stage.resize()); ro.observe(canvas); const vis = (): void => stage.pause(document.hidden); document.addEventListener("visibilitychange", vis);
-  root.lang = lang; record(); const ready = go("look"); void ready;
-  return { dispose() { ro.disconnect(); document.removeEventListener("visibilitychange", vis); stage.dispose(); root.replaceChildren(); }, resize: () => stage.resize(), pause: (on) => stage.pause(on), go };
+  root.lang = lang; record(); const ready = go(review ? "tongue" : "look"); void ready;
+  return { dispose() { ro.disconnect(); document.removeEventListener("visibilitychange", vis); stage.dispose(); root.replaceChildren(); }, resize: () => stage.resize(), pause: (on) => stage.pause(on), go, state: () => ({ caseId: facts.id, review, lang }) };
 }

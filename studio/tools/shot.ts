@@ -12,7 +12,7 @@ const gl = makeContext(W, H) as any, canvas = { width: W, height: H, getBounding
 const stage = new Stage(canvas, disk(dir), gl), facts = CASES.find((c) => c.id === (o.case ?? "tcm-sg-lbp-01"))!, steps: string[] = [], said: string[] = [];
 const desk: Desk = { stage, facts, review: !!o.review, lang: () => "en", t: (x) => x?.en ?? "", say: (x) => said.push(x.en), step: (i) => steps.push(i), found: (x) => x && steps.push("found " + x.id), refresh() {} };
 const w = PLACES.find((p) => p.id === place)!.make(desk) as any; w.scenes = await stage.load(w.names(), w.keep()); for (const s of w.scenes) for (const m of s.meshes) m.hidden = m.kind === "deep" ? m.hidden : false;
-stage.show(w.scenes, w.view(), w); w.begin(); stage.still = true;
+stage.show(w.scenes, w.view(), w); w.begin(); stage.still = true; await new Promise((r) => setTimeout(r, 400)); // late pictures
 let clock = 1000; const run = (n: number): void => { const d = stage.r.draw.bind(stage.r); (stage.r as any).draw = () => {}; for (let i = 0; i < n; i++) stage.frame((clock += 16)); (stage.r as any).draw = d; };
 run(3);
 const acts: Record<string, (...x: string[]) => void> = {

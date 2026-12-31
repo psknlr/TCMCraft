@@ -78,7 +78,7 @@ export class Scene {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
     const m: Mesh = { name: d.name, kind: d.kind, vao, type: d.wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, lo: d.lo, ext: d.ext, count: d.ni, groups: d.groups, light: null, top: d.top ?? 1, morph, lit: d.vl !== undefined };
-    if (keep) {
+    if (keep || d.kind === "skin" || d.kind === "tongue" || d.kind === "deep") { // always kept, as a scene is loaded once and any station may come to touch it
       m.verts = new Float32Array(d.nv * 3); m.normals = new Float32Array(d.nv * 3); m.faces = Uint32Array.from(idx);
       for (let i = 0; i < d.nv; i++) for (let k = 0; k < 3; k++) { m.verts[i * 3 + k] = d.lo[k] + (pos[i * 4 + k] / 65535) * d.ext[k]; m.normals[i * 3 + k] = nor[i * 4 + k] / 127; }
       if (d.uv !== undefined) m.uvs = new Float32Array(buf.slice(d.uv, d.uv + d.nv * 8));

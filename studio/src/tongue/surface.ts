@@ -76,7 +76,7 @@ void main() {
   } else {
     // the under side: thin smooth lining, a vein each side of the fold, a fringe outside each vein
     float s = q.y, wob = 1.3 * (vnoise(vec3(0.0, s * 0.10, sign(q.x) * 3.0 + 9.0)) - 0.5) * 2.0, x = abs(q.x), vx = 5.6 + wob + 0.05 * s, w = uC2.y * mix(1.15, 0.45, smoothstep(10.0, 58.0, s));
-    float vd = abs(x - vx) / w, ve = smoothstep(1.25, 0.45, vd), br = smoothstep(0.55, 0.25, abs(vnoise(vec3(q * 0.35, 4.0)) - 0.5) * 9.0) * smoothstep(15.0, 6.0, x);
+    float vd = abs(x - vx) / w, ve = smoothstep(1.25, 0.45, vd), br = smoothstep(0.55, 0.25, abs(vnoise(vec3(q * vec2(0.42, 0.20), 4.0)) - 0.5) * 16.0) * smoothstep(17.0, 9.0, x) * 0.6;
     float n1 = vnoise(vec3(q * 0.7, 8.0)), fr = smoothstep(0.9, 0.2, abs(x - vx - 4.4 - 0.6 * sin(s * 1.9)) / 0.9) * smoothstep(8.0, 16.0, s) * smoothstep(58.0, 44.0, s);
     blood = 0.048 + 0.030 * n1 + 0.030 * br; alb = mixt(blood, 0.0, 0.0);
     alb = mix(alb, alb * vec3(0.42, 0.50, 0.86), ve * 0.85); alb = mix(alb, alb * 1.15, fr * 0.6);
@@ -88,7 +88,7 @@ void main() {
   vec3 lampS = vec3(0.0);
   if (uLamp.w > 0.0) { vec3 L = uLamp.xyz - vW; float d2b = dot(L, L); L /= sqrt(d2b); float k = uLamp.w / (d2b + 0.004), c = max(dot(n, L), 0.0); irr += uLampC * k * c; vec3 h = normalize(L + v); float a = rough * rough, nh = max(dot(film, h), 0.0), u = nh * nh * (a * a - 1.0) + 1.0; lampS = uLampC * k * max(dot(film, L), 0.0) * a * a / (PI * u * u) * 0.25; }
   float nv = clamp(dot(film, v), 0.02, 1.0); vec2 ab = dfg(rough, nv);
-  vec3 sp = pow(reflectLight(vW, film, v, rough * 0.7, 0.0) * 0.16, vec3(1.7)) * (0.027 * ab.x + ab.y * 0.45) * mix(0.35, 1.0, wet) * occ + lampS * 0.03;
+  vec3 sp = reflectLight(vW, film, v, rough * 0.8, 0.0) * (0.027 * ab.x + ab.y * 0.45) * mix(0.35, 1.0, wet) * occ + lampS * 0.03;
   oC = vec4(alb * irr + sp, 1.0);
 }`;
 export type { V3 };

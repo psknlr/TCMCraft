@@ -109,6 +109,15 @@ def tongue(nu=112, nv=150, swell=0., teeth=0., lifted=False):
     return V.reshape(-1, 3), f, U.reshape(-1, 2), top.reshape(-1)
 
 
+def hang_(v, deg=11):
+    """The tongue lies over the lower lip: less tilted than the head it is in."""
+    a = np.radians(deg)
+    y, z = v[..., 1] - C[1], v[..., 2] - C[2]
+    k = smooth(.012, -.012, y)
+    c, s = np.cos(a * k), np.sin(a * k)
+    return np.stack([v[..., 0], C[1] + y * c - z * s, C[2] + y * s + z * c], -1)
+
+
 def facing(v, f):
     fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
     n = np.zeros_like(v)
@@ -139,7 +148,7 @@ tm = material("tongue", col=(.42, .16, .15), rough=.35, sss=.0025)
 T = {}
 for nm, k in (("tongue", {}), ("under", dict(lifted=True))):
     v, f, uv, top = tongue(**k)
-    v = back(v)
+    v = back(v if k else hang_(v))
     n = facing(v, f)
     c = v.mean(0)
     if ((v - np.repeat(v.reshape(150, 112, 3).mean(1), 112, 0)) * n).sum(1).mean() < 0:
@@ -152,7 +161,7 @@ for nm, k in (("tongue", {}), ("under", dict(lifted=True))):
     o = raw(nm, v, f, fuv, tm)
     T[nm] = dict(o=o, v=v, f=f, n=n, uv=uv, lm=lm, fuv=fuv, top=top, k=k)
 # teeth: two arches of rounded crowns
-en = material("enamel", col=(.66, .60, .48), rough=.16, coat=.5, sss=.001)
+en = material("enamel", col=(.74, .67, .56), rough=.16, coat=.5, sss=.001)
 gum = material("gum", col=(.42, .10, .09), rough=.25)
 teeth = []
 ty = front + .0135
@@ -168,7 +177,7 @@ for sgn, z0, hh, ws in ((1, gap[0] + .0030, .0098, (8.6, 6.8, 7.6, 6.6)),):
             teeth.append(lathe([(0, -hh * .5), (w_ / 2000 * .80, -hh * .47), (w_ / 2000 * .96, -hh * .30), (w_ / 2000, 0), (w_ / 2000 * .88, hh * .45), (0, hh * .6)], en, (0, 0, 0), 20))
             o = teeth[-1]
             o.matrix_world = Matrix.Translation((sx * x_, ty + y_, z0)) @ Euler((0, 0, sx * min(th, 1.45))).to_matrix().to_4x4() @ Matrix.Diagonal((1, .62, sgn * 1.0, 1))
-    teeth.append(tube([(R_a * math.sin(t), ty + .0022 + .031 * (1 - math.cos(t)), z0 + sgn * .0062) for t in np.linspace(-1.05, 1.05, 30)], .0034, gum, 10))
+    teeth.append(tube([(R_a * math.sin(t), ty + .0022 + .031 * (1 - math.cos(t)), z0 + sgn * .0078) for t in np.linspace(-1.12, 1.12, 30)], .0050, gum, 10))
 teeth = join(teeth, "teeth")
 teeth.data.transform(teeth.matrix_world)
 teeth.matrix_world = Matrix(np.block([[Rt, (now[0] - Rt @ was[0])[:, None]], [np.zeros((1, 3)), np.ones((1, 1))]]).tolist())
@@ -216,7 +225,7 @@ for nm, t in T.items():
     f = t["f"]
     morphs = {}
     if nm == "tongue":
-        morphs = {"breath": back(tongue(swell=1)[0]) - t["v"], "blink": back(tongue(teeth=1)[0]) - t["v"]}
+        morphs = {"breath": back(hang_(tongue(swell=1)[0])) - t["v"], "blink": back(hang_(tongue(teeth=1)[0])) - t["v"]}
         morphs["speak"] = np.stack([np.zeros(len(t["v"])), .0012 * smooth(.012, -.03, t["v"][:, 1] - Ct[1]), .0016 * smooth(.012, -.03, t["v"][:, 1] - Ct[1])], 1)
     # the seam where the round closes needs its own column for the light sheet
     key = np.concatenate([f.reshape(-1, 1), np.round(t["fuv"].reshape(-1, 2) * 65535).astype(int)], 1)

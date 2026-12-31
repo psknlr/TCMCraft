@@ -117,6 +117,7 @@ def tan_hair(sc, n=24000, seed=5, thin=0.0, long=0.036, recede=0.0):
 
 def lim_hair(sc, n=20000, seed=9):
     """A woman's shoulder-length hair drawn back and tied low at the nape."""
+    K = 9
     ctrl = CTRL['tied'](0)
     p = sc.roots(n, ctrl, seed)
     r = np.random.default_rng(seed)
@@ -126,20 +127,22 @@ def lim_hair(sc, n=20000, seed=9):
         e = q - sc.c
         side = np.stack([np.where(e[:, 0] > 0.006, 1.0, -1.0), 0.6 * np.ones(len(q)), 0.1 * np.ones(len(q))], 1)
         k = (smooth(0.055, 0.09, e[:, 2]) * smooth(0.035, 0.0, np.abs(e[:, 0])))[:, None]
-        return unit(unit(d) * (1 - 0.6 * k) + side * 0.6 * k)
+        return unit(unit(d) * (1 - 0.25 * k) + side * 0.18 * k)
     dist = np.linalg.norm(p - tie, axis=1)
     ln = dist * 1.18 + 0.01
-    S = sc.grow(p, flow, ln, 11, 0.20 + 0.12 * r.random(len(p)), seed, stiff=0.35, curl=0.05, hug=0.0015, cap=0.007)
+    S = sc.grow(p, flow, ln, K, 0.20 + 0.12 * r.random(len(p)), seed, stiff=0.35, curl=0.05, hug=0.0015, cap=0.008)
     # gather the ends in the tie
-    t = np.linspace(0, 1, 11)[None, :, None]
+    t = np.linspace(0, 1, K)[None, :, None]
     end = tie + np.stack([(r.random(len(p)) - .5) * .024, (r.random(len(p)) - .5) * .014, (r.random(len(p)) - .5) * .02], 1)
     S = S + (end - S[:, -1])[:, None] * smooth(0.55, 1, t)
-    face = (sc.line(S.reshape(-1, 3), ctrl) < -0.004).reshape(S.shape[:2]) & (sc.azimuth(S.reshape(-1, 3)).reshape(S.shape[:2]) < 62)
-    S = clump(S[~face[:, 1:].any(1)], 40, 0.35, seed)
+    face = (sc.line(S.reshape(-1, 3), ctrl) < -0.0005).reshape(S.shape[:2]) & (sc.azimuth(S.reshape(-1, 3)).reshape(S.shape[:2]) < 66)
+    x0, xm = S[:, 0, 0], S[:, 1:5, 0]
+    over = ((np.sign(x0)[:, None] != np.sign(xm)) & (np.abs(xm) > .004)).any(1)       # none cross the middle of the head
+    S = clump(S[~face[:, 1:].any(1) & ~over], 40, 0.18, seed)
     # the tail below the tie
     m = 4200
     a = tie + np.stack([(r.random(m) - .5) * .022, (r.random(m) - .3) * .016, (r.random(m) - .5) * .012], 1)
-    k = np.linspace(0, 1, 11)[None, :, None]
+    k = np.linspace(0, 1, K)[None, :, None]
     fan = (a - tie) * [1.6, 1.6, 0]
     ln2 = (0.13 + 0.05 * r.random(m))[:, None, None]
     T = a[:, None] + k * ln2 * np.array([0, 0.10, -1.0]) + fan[:, None] * np.sin(k * 2.2) * 0.9 + np.stack([0.004 * np.sin(k[..., 0] * 6 + r.random(m)[:, None] * 6)] * 1 + [0.012 * np.sin(k[..., 0] * 2.6) * np.ones((m, 1)), 0 * k[..., 0] * np.ones((m, 1))], -1)

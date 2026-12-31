@@ -25,8 +25,8 @@ export class TongueWork extends Work {
   begin(): void {
     const l = lookOf(this.d.facts.id, this.d.review), drink = this.d.facts.who === "tan" && !this.d.review;
     this.s.r.tongue = { ...l, stain: drink ? 0.75 : 0, under: false, scrape: [] }; this.rinsed = !drink;
-    const m = this.mouth, g = this.s.geo(quad(0.066, 0.044));
-    this.card = this.s.prop(g, { picture: null, rough: 0.7 }, frame([1, 0, 0], [0, 0.94, 0.34], [0, -0.34, 0.94], [m[0] + 0.0, m[1] + 0.012, m[2] - 0.070]), true);
+    const m = this.mouth, g = this.s.geo(quad(0.039, 0.026));
+    this.card = this.s.prop(g, { picture: null, rough: 0.7 }, frame([1, 0, 0], [0, 0.94, 0.34], [0, -0.34, 0.94], [m[0] + 0.043, m[1] - 0.012, m[2] - 0.026]), true);
     void this.s.lib.want("prints/card.webp", { srgb: true, aniso: 8 }).then((t) => { this.card.look.picture = t; });
     this.blade = this.s.prop(this.s.geo(scraper()), { tint: [0.62, 0.63, 0.64], rough: 0.22, metal: 1 }, undefined, true);
     this.s.r.vignette = 0.12; this.light(this.lamp);

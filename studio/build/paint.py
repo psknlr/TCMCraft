@@ -117,7 +117,7 @@ def head(s, F, o, jo):
     ez, mz, nz = F.eye["L"][2], F.mouth[2], F.nose[2]
     lips = smooth(0.50, 0.68, m["lips"] + 0.05 * fbm(P, 260, 2, 77))
     if o.get("rim") is not None:        # an open mouth shows the lips to their inner edge
-        lips = np.maximum(lips, smooth(0.0070, 0.0040, cKDTree(o["rim"]).query(P, workers=4)[0]))
+        lips = np.maximum(lips, smooth(0.0056, 0.0034, cKDTree(o["rim"]).query(P, workers=4)[0]))
     # ---- pigment
     mel = np.full(x.shape, o["tone"], np.float32)
     hb = np.full(x.shape, o.get("blood", 0.24), np.float32)
@@ -221,6 +221,54 @@ def head(s, F, o, jo):
     return np.clip(col, 0.004, 1), h, np.clip(rough, 0.25, 0.8)
 
 
+def palms(P, N, jo):
+    """Each hand's palm: how far each texel faces out of it (0..1), and the creases that fold there, from its joints."""
+    side, lines = np.zeros(len(P), np.float32), []
+    for sd, k in (("L", 1), ("R", -1)):
+        J = {n: to_b(jo[f"{n}.{sd}"][0]) for n in ("wrist", "finger1-2", "finger2-1", "finger3-1", "finger5-1", "lowerarm01")}
+        W, I, M, Q = J["wrist"], J["finger2-1"], J["finger3-1"], J["finger5-1"]
+        n = np.cross(I - W, Q - W) * k
+        n /= np.linalg.norm(n)
+        near = np.linalg.norm(P - (W + M) / 2, axis=1) < .16
+        beyond = ((P - W) @ (M - W)) / ((M - W) @ (M - W))
+        near &= (beyond > -.35) & (P[:, 0] * k > 0)
+        if near.sum() < 50:
+            continue
+        # the palm looks away from the knuckles: the thumb's pad lies on that side of the four fingers' plane
+        if (J["finger1-2"] - W) @ n < 0:
+            n = -n
+        f = smooth(-.15, .45, N @ n) * near * smooth(-.12, .06, beyond)
+        side = np.maximum(side, f)
+        kP = P[near & (N @ n > .25)]
+        t = cKDTree(kP)
+        def on(q, m=120):
+            q = np.array(q, float)
+            u = np.linspace(0, 1, m)
+            x = np.stack([np.interp(u, np.linspace(0, 1, len(q)), q[:, i]) for i in (0, 1)], 1)
+            for _ in range(12):
+                x[1:-1] = (x[:-2] + 2 * x[1:-1] + x[2:]) / 4
+            c = W + (M - W) * x[:, :1] + (Q - I) * (x[:, 1:] - .38) + n * .012
+            c = kP[t.query(c)[1]]
+            for _ in range(6):
+                c[1:-1] = (c[:-2] + 2 * c[1:-1] + c[2:]) / 4
+            return c
+        lines += [(on([(.78, 1.12), (.80, .80), (.86, .48), (.97, .22)]), .0011, .00080),        # under the fingers
+                  (on([(.72, -.10), (.68, .22), (.58, .55), (.44, .88)]), .0011, .00080),        # across the palm
+                  (on([(.74, -.12), (.62, .16), (.40, .30), (.18, .32), (.04, .26)]), .0013, .00095),   # round the thumb's pad
+                  (on([(-.03, -.05), (-.045, .40), (-.03, .92)]), .0010, .00070), (on([(-.10, .0), (-.115, .42), (-.10, .86)]), .0008, .00035)]
+        for fi in (2, 3, 4, 5):
+            a = [to_b(jo[f"finger{fi}-{g}.{sd}"][0]) for g in (1, 2, 3)] + [to_b(jo[f"finger{fi}-3.{sd}"][1])]
+            for g, w_ in ((1, .0008), (2, .0008)):
+                d = a[g + 1] - a[g - 1]
+                d /= np.linalg.norm(d)
+                ac = np.cross(d, n)
+                for off in (-.0011, .0011):
+                    c = a[g] + d * off + np.linspace(-.0085, .0085, 40)[:, None] * ac + n * .006
+                    c = kP[t.query(c)[1]]
+                    lines.append((c, w_, .00038))
+    return side, lines
+
+
 def body(s, o, jo, face=None):
     P, m, sd = s.P, s.m, o.get("seed", 1) + 40
     mel = o["tone"] * o.get("back", 1.14) + 0.20 * fbm(P, 11, 4, sd) + 0.10 * fbm(P, 90, 4, sd + 1) + 0.05 * fbm(P, 500, 3, sd + 2)
@@ -231,13 +279,17 @@ def body(s, o, jo, face=None):
     ve = smooth(0.10, 0.02, np.abs(fbm(P * L([1, 1, .35]), 46, 2, sd + 22))) * m["arm"] * (0.4 + 0.6 * m["hand"])
     hand = m["hand"]
     hb = hb - 0.09 * m["arm"] + 0.05 * hand
+    palm, folds = palms(P, s.N, jo)
+    mel = mel * (1 - 0.34 * palm)               # the palm hardly browns; its blood shows
+    hb = hb + 0.20 * palm + 0.14 * palm * fbm(P, 60, 3, sd + 31)
+    ve = ve * (1 - 0.8 * palm)
     r = np.random.default_rng(sd)
     pts = P
     for n, rad, k in ((260, 0.0009, 0.30), (45, 0.0020, 0.5), (16, 0.0016, 1.7), (5, 0.0028, 1.6)):
         sites = pts[r.integers(0, len(pts), n)]
         d, i = cells(P, sites, 1)
         rr = rad * (0.6 + 0.8 * r.random(n))[i]
-        mel = mel + k * (0.5 + r.random(n))[i] * smooth(1.25, 0.7, d / rr)
+        mel = mel + k * (0.5 + r.random(n))[i] * smooth(1.25, 0.7, d / rr) * (1 - palm)
     for c, rad, k in o.get("spots", []):
         d = np.linalg.norm(P - L(c), axis=-1)
         mel = mel + k * smooth(1.25, 0.75, d / rad * (1 + 0.25 * fbm(P, 500, 2, sd + 8)))
@@ -256,8 +308,8 @@ def body(s, o, jo, face=None):
     f1, f2 = d[..., 0], d[..., 1]
     h -= 0.00006 * smooth(0.0007, 0.0001, f1)
     h += 0.00004 * (smooth(0, 0.0008, f2 - f1) - 1)
-    for line, w, dep in o.get("lines", []):
+    for line, w, dep in list(o.get("lines", [])) + folds:
         g = crease(P, L(line), w, dep, h, 0.3)
-        col = col * (1 - 0.16 * np.clip(g, 0, 1)[..., None] * L([0.7, 1, 1.1]))
+        col = col * (1 - (0.34 * palm + 0.16 * (1 - palm))[..., None] * np.clip(g, 0, 1)[..., None] * L([0.7, 1, 1.1]))
     rough = 0.55 + 0.05 * fbm(P, 90, 3, sd + 1)
     return np.clip(col, 0.004, 1), h, np.clip(rough, 0.3, 0.8)

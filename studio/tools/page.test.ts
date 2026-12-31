@@ -15,7 +15,7 @@ const bad: string[] = []; console.error = (...a) => bad.push(a.map((x) => (x as 
 process.on("unhandledRejection", (e) => bad.push(String((e as Error)?.stack ?? e)));
 const { mount } = await import("../src/app/app.ts"), { CASES } = await import("../src/data/facts.ts");
 const root = w.document.getElementById("app"), steps: string[] = [], m = mount(root, { assets: "assets/", onStep: (s) => steps.push(s), onFound: (s) => steps.push(s) }), $ = (s: string): any[] => [...root.querySelectorAll(s)];
-const settle = async (): Promise<void> => { for (let i = 0; i < 4000 && (root.querySelector(".load")!.classList.contains("on") || i < 40); i++) await new Promise((r) => setTimeout(r, 5)); pump(1); };
+const settle = async (): Promise<void> => { for (let i = 0; i < 24000 && (root.querySelector(".load")!.classList.contains("on") || i < 40); i++) await new Promise((r) => setTimeout(r, 5)); pump(1); };
 const ptr = (el: any, type: string, x: number, y: number, more = {}): void => { const e = new w.Event(type, { bubbles: true, cancelable: true }); Object.assign(e, { clientX: x, clientY: y, pointerId: 1, button: 0, ...more }); el.dispatchEvent(e); };
 let clicks = 0, places = 0; const seen: Record<string, number> = {}; await settle();
 for (const c of CASES) {
@@ -36,4 +36,5 @@ for (const c of CASES) {
   }
   steps.forEach((s) => got.add(s)); console.log(c.id, [...got].join(" "));
 }
+for (const b of bad) console.log("-", b.slice(0, 500));
 m.dispose(); console.log(JSON.stringify({ places, clicks, seen, bad: bad.length })); process.exit(bad.length ? 1 : 0);

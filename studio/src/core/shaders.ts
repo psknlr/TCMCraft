@@ -109,6 +109,7 @@ void main() {
 #ifdef SKIN
   vec3 s = reflectLight(vW, n, v, rough, 0.0) * (0.028 * ab.x + ab.y) * 1.05 + reflectLight(vW, normalize(mix(n, g, 0.5)), v, min(1.0, rough * 1.55), 0.0) * (0.028 * ab.x + ab.y) * 0.60;
   c = alb * irr + s * occ + lampS * 0.03;
+  if (uSee < 0.0) { oC = vec4(vec3(0.115, 0.040, 0.034) * (0.35 + 0.65 * nv) * mix(0.5, 1.0, occ), 1.0); return; } // the far wall of the body, from within
   if (uSee > 0.0) { float w = uSee * smoothstep(0.02, 0.35, nv); c = mix(c, c * 0.5, w); oC = vec4(c, 1.0 - 0.80 * w); return; }
 #endif
 #ifndef SKIN

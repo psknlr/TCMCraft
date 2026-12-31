@@ -15,7 +15,7 @@ WHO = {
         face={"eyes/@eye-trans-out": .45, "eyes/@eye-epicanthus-in": .1, "cheek/@cheek-bones-incr": .35, "cheek/@cheek-inner-decr": .25, "nose/nose-volume-decr": .45, "nose/nose-width3-decr": .35, "nose/nose-scale-vert-incr": .15, "chin/chin-triangle": .55, "chin/chin-width-decr": .3, "head/head-oval": .8, "head/head-scale-horiz-decr": .05,
               "mouth/mouth-angles-down": .2, "mouth/mouth-scale-horiz-decr": .1, "eyes/@eye-scale-incr": .2, "eyes/@eye-eyefold-angle-up": .2, "neck/neck-scale-horiz-decr": .3, "expression/units/asian/mouth-open": -.05},
         skin=dict(tone=.80, age=.42, beard=0, seed=11, ruddy=.45, blood=.15, bags=.42, sun=.2, lipblood=.62),
-        hair=dict(kind="tied", n=16000, seed=9), hair_colour=(.014, .010, .008), grey=.05, brow=.72, glasses=False),
+        hair=dict(kind="tied", n=40000, seed=9), hair_colour=(.014, .010, .008), grey=.05, brow=.72, glasses=False),
     "ong": dict(sex="male", age=63, height=168, weight=68, muscle=0.36,
         face={"eyes/@eye-trans-out": .35, "measure/measure-shoulder-dist-decr": .3, "measure/measure-upperarm-circ-decr": .5, "nose/nose-hump-incr": .45, "nose/nose-width3-incr": .3, "nose/nose-scale-vert-incr": .3, "nose/nose-point-down": .3, "cheek/@cheek-inner-decr": .7, "cheek/@cheek-volume-decr": .5, "cheek/@cheek-bones-incr": .4, "ears/@ear-lobe-incr": .6, "ears/@ear-scale-incr": .2,
               "head/head-rectangular": .7, "head/head-scale-horiz-incr": .30, "head/head-age-incr": .3, "eyes/@eye-eyefold-angle-down": .7, "eyes/@eye-bag-incr": .5, "eyes/@eye-height2-incr": .10, "chin/chin-height-incr": .25, "mouth/mouth-laugh-lines-in": .6,
@@ -133,7 +133,7 @@ class Person:
         hq, _ = sc.near(q)
         i = cKDTree(q).query(m["v"], k=24, workers=4)[1]
         lie = np.percentile(hq[i], 30, axis=1)
-        d = -.0014 + (.0014 + np.clip(lie * .6, .0002, .006)) * H.smooth(.003, .016, h)
+        d = -.0014 + (.0014 + np.clip(lie * .6, .0002, .006)) * H.smooth(.003, .016 if self.o["hair"]["kind"] == "man" else .060, h)
         k = (h[m["f"]] > -.004).all(1) & (m["part"] == 0)
         u, i = np.unique(m["f"][k], return_inverse=True)
         i = i.reshape(-1, 4)
