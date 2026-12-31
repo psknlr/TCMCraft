@@ -23,9 +23,9 @@ Run `python build/measure_skin.py <tan|lim|ong>` and `node tools/test.ts` to rep
 | What | Here | Published | Source |
 |---|---|---|---|
 | Height and weight | 170.0 cm 78.0 kg; 158.0 cm 52.0 kg; 168.0 cm 68.0 kg | the cases' own records | `content/cases` |
-| Cheek colour, L\*a\*b\* | 58.0 11.5 14.2 (Mr Tan) | 58.9 11.4 14.2 | [1] |
-| Forehead | 56.7 12.1 15.3 | 56.4 11.7 16.3 | [1] |
-| Back of the hand | 55.6 9.2 17.5 (sun-browned) | 57.9 9.3 16.1 | [1] |
+| Cheek colour, L\*a\*b\* | 57.6 11.7 14.3 (Mr Tan) | 58.9 11.4 14.2 | [1] |
+| Forehead | 57.0 11.5 15.3 | 56.4 11.7 16.3 | [1] |
+| Back of the hand | 55.5 9.9 17.1 (sun-browned) | 57.9 9.3 16.1 | [1] |
 | Healthy tongue, bare edge | 65.5 22.5 6.1 | 68.0 24.8 5.2 | [2] |
 | Radial artery depth at cun, guan, chi | 3.60, 2.74, 3.36 mm (set) | 3.60, 2.74, 3.36 mm | [3] |
 | Cun and chi from guan | 11.4 mm distal, 14.9 mm proximal (set) | the same | [3] |
@@ -112,4 +112,4 @@ generated from the cases · `page` the standalone page · `host` ClinicalCraft's
 - Needle depths other than BL23, needle feel and tuina pressure are authored for teaching and unreviewed by a clinician.
 - Shoulder width, seated, is 45.8, 39.4 and 44.8 cm; no published table was checked against it.
 - Cloth does not move with the breath, and hair is still as it was combed.
-- The packed page is 48 MB in all, about 10 MB before the first view. The built scenes are not in the repository; build them as above.
+- The packed page is 50 MB in all, about 10 MB before the first view. The built scenes are not in the repository; build them as above.
