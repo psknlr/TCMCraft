@@ -97,6 +97,8 @@ def head(s, F, o, jo):
     ax = np.abs(x)
     ez, mz, nz = F.eye["L"][2], F.mouth[2], F.nose[2]
     lips = smooth(0.18, 0.5, m["lips"])
+    if o.get("rim") is not None:        # an open mouth shows the lips to their inner edge
+        lips = np.maximum(lips, smooth(0.0070, 0.0040, cKDTree(o["rim"]).query(P, workers=4)[0]))
     # ---- pigment
     mel = np.full(x.shape, o["tone"], np.float32)
     hb = np.full(x.shape, o.get("blood", 0.24), np.float32)

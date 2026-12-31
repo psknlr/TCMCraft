@@ -22,6 +22,9 @@ WHO = {
         hair=dict(kind="man", n=15000, seed=15, long=.028, recede=.008, thin=.72), hair_colour=(.013, .012, .011), grey=.55, brow=.95, glasses=False),
 }
 
+# the learner's own hands, in a white coat: no face is ever made for them
+WHO["you"] = dict(sex="male", age=34, height=172, weight=66, muscle=.45, face={}, skin=dict(tone=.92, age=.3, beard=0, seed=31, ruddy=.5, blood=.24, sun=.15), hair=dict(kind="man", n=10, seed=1), hair_colour=(.01, .01, .01), grey=0, brow=1, glasses=False)
+
 
 def lash_edges(v, jo):
     """The lid margins and the way the lashes leave them, from the base mesh's own lash strips."""

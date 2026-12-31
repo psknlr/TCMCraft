@@ -13,6 +13,8 @@ r.scale = 1; r.resize(W, H);
 const v = (s: string): V3 => s.split(",").map(Number) as V3, eye = v(o.eye), at = v(o.at);
 r.cam = { eye, at, fov: ((+(o.fov ?? 36)) * Math.PI) / 180, near: 0.05, far: 14, focus: +(o.focus ?? len(sub(at, eye))), aperture: +(o.aper ?? 0) };
 r.person.breath = +(o.breath ?? 0); r.person.blink = +(o.blink ?? 0); r.person.speak = +(o.speak ?? 0); r.person.gaze = sub(eye, r.scenes.at(-1)!.meta.eyes?.[0]?.at ?? at); r.exposure = +(o.exp ?? 1);
+if (o.tongue) { const { FINDINGS } = await import("../src/tongue/surface.ts"), { white } = await import("../src/tongue/spectra.ts"); r.tongue = { ...FINDINGS[o.tongue], under: !!o.under, scrape: o.scrape ? [[-6, 8, 34, 7]] : [], ...(o.stain ? { stain: +o.stain } : {}) }; r.tongueLamp = (o.lamp ?? "daylight") as never; r.wb = white(r.tongueLamp, +(o.adapt ?? 1)); r.vignette = 0.15; }
+r.xray = +(o.xray ?? 0);
 const t1 = Date.now(); r.draw(0); gl.finish(); const t2 = Date.now(); gl.still(out);
 console.log(JSON.stringify({ load: t1 - t0, draw: t2 - t1, err: gl.getError(), ...r.stats }));
 process.exit(0);

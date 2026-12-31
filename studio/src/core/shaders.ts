@@ -62,7 +62,7 @@ export const FRAG = LIGHT + `
 in vec3 vW, vN; in vec2 vUv, vLm; in vec4 vS; in float vDent;
 uniform sampler2D uAlb, uRel, uLight, uMicro; uniform sampler2DShadow uShadow;
 uniform float uTop, uMetal, uRough, uSheen, uCoat, uHasLm, uHasAlb, uHasRel, uShadowOn, uBoxed, uGlow; uniform vec3 uTint, uEmit;
-uniform vec4 uMarks[16]; uniform int uMarkN; uniform vec4 uMarkC[16]; uniform vec4 uLamp; uniform vec3 uLampC, uLampN;
+uniform float uSee; uniform vec4 uMarks[16]; uniform int uMarkN; uniform vec4 uMarkC[16]; uniform vec4 uLamp; uniform vec3 uLampC, uLampN;
 out vec4 oC;
 vec3 bump(vec3 n, vec3 t, vec2 uv, vec3 p) { // the mapping's own frame, from how it changes across the picture
   vec3 dp1 = dFdx(p), dp2 = dFdy(p); vec2 d1 = dFdx(uv), d2 = dFdy(uv);
@@ -75,7 +75,7 @@ float shade() {
   vec3 q = vS.xyz / vS.w * 0.5 + 0.5; if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) return 1.0;
   float s = 0.0, a = hash(gl_FragCoord.xy) * 6.283; vec2 e = vec2(cos(a), sin(a));
   for (int i = 0; i < 8; i++) { float r = sqrt((float(i) + 0.5) / 8.0) * 2.6 / 1024.0; e = vec2(e.x * -0.737 - e.y * 0.676, e.x * 0.676 + e.y * -0.737); s += texture(uShadow, vec3(q.xy + e * r, q.z - 0.0012)); }
-  return s / 8.0;
+  vec2 ed = smoothstep(vec2(0.0), vec2(0.12), min(q.xy, 1.0 - q.xy)); return mix(1.0, s / 8.0, ed.x * ed.y);
 }
 void main() {
   vec3 v = normalize(uEye - vW), g = normalize(vN); if (dot(g, v) < 0.0) g = -g;
@@ -95,7 +95,8 @@ void main() {
   rough = clamp(rough, 0.03, 1.0);
   vec3 dN = fwidth(n); rough = sqrt(clamp(rough * rough + min(dot(dN, dN) * 0.25, 0.12), 0.0, 1.0)); // glints that would flicker are widened
   vec3 sky = skyLight(g), irr; float occ = 1.0;
-  if (uHasLm > 0.5) { irr = texture(uLight, vLm).rgb; irr = irr * irr * uTop; occ = clamp(pow(lum(irr) / lum(sky), 0.8), 0.0, 1.0); irr *= clamp(skyLight(n) / sky, 0.45, 1.7); }
+  if (uHasLm > 1.5) { occ = vLm.x * vLm.x; irr = skyLight(n) * mix(vec3(vLm.x * vLm.x), vec3(1.0), alb * 0.55 * (1.0 - vLm.x)); } // a hand: how open each place is, kept with it
+  else if (uHasLm > 0.5) { irr = texture(uLight, vLm).rgb; irr = irr * irr * uTop; occ = clamp(pow(lum(irr) / lum(sky), 0.8), 0.0, 1.0); irr *= clamp(skyLight(n) / sky, 0.45, 1.7); }
   else irr = skyLight(n);
   float sh = shade(); irr *= mix(0.42, 1.0, sh); occ *= mix(0.5, 1.0, sh);
   float lampOn = uLamp.w; vec3 lampS = vec3(0.0);
@@ -107,7 +108,9 @@ void main() {
 #ifdef SKIN
   vec3 s = reflectLight(vW, n, v, rough, 0.0) * (0.028 * ab.x + ab.y) * 0.75 + reflectLight(vW, normalize(mix(n, g, 0.5)), v, min(1.0, rough * 1.55), 0.0) * (0.028 * ab.x + ab.y) * 0.45;
   c = alb * irr + s * occ + lampS * 0.03;
-#else
+  if (uSee > 0.0) { float w = uSee * smoothstep(0.02, 0.35, nv); c = mix(c, c * 0.5, w); oC = vec4(c, 1.0 - 0.80 * w); return; }
+#endif
+#ifndef SKIN
   vec3 s = reflectLight(vW, n, v, rough, uBoxed) * (f0 * ab.x + ab.y);
   c = alb * (1.0 - metal) * irr + s * occ + lampS * f0;
   if (uCoat > 0.0) { vec2 k = dfg(0.06, clamp(dot(g, v), 0.02, 1.0)); c = c * (1.0 - uCoat * (0.04 * k.x + k.y)) + reflectLight(vW, g, v, 0.06, uBoxed) * (0.04 * k.x + k.y) * uCoat * occ; }
@@ -164,7 +167,7 @@ export const HAIR_F = LIGHT + `
 in vec3 vW, vT; in vec3 vL; in float vA, vR, vSide, vAl; out vec4 oC; uniform vec3 uCol; uniform float uGrey;
 void main() {
   vec3 v = normalize(uEye - vW), t = normalize(vT); float r2 = fract(vR * 57.31);
-  vec3 col = vR < uGrey ? vec3(0.13, 0.125, 0.118) * (0.6 + 0.6 * r2) : uCol * (0.7 + 0.7 * r2) + vec3(0.004, 0.0015, 0.0) * r2;
+  vec3 col = vR < uGrey ? vec3(0.13, 0.125, 0.118) * (0.6 + 0.6 * r2) : uCol * (0.7 + 0.7 * r2) * mix(vec3(1.0), vec3(1.5, 1.05, 0.8), r2);
   // the strand mirrors a cone of the room: along its lit side and a shifted, coloured second one
   vec3 nb = normalize(v - t * dot(v, t)), side = normalize(cross(t, nb)); vec3 n = normalize(nb + side * vSide * 0.7);
   vec3 n1 = normalize(n - t * 0.06), n2 = normalize(n + t * 0.13);
@@ -199,7 +202,7 @@ void main() {
   else { vec3 m = (texture(uT, vU + vec2(uE.x, 0.0)).rgb + texture(uT, vU - vec2(uE.x, 0.0)).rgb + texture(uT, vU + vec2(0.0, uE.y)).rgb + texture(uT, vU - vec2(0.0, uE.y)).rgb) * 0.25; c = max(c + (c - m) * uSharp / (1.0 + 2.0 * c), 0.0); }
   c += texture(uB, vU).rgb * uBloom;
   vec2 q = (vU - 0.5) * vec2(1.0, 0.9); c *= 1.0 - uVig * dot(q, q) * 1.6;
-  c = agx(c * uExp * uWB); c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.06);
+  c = agx(c * uExp * uWB); c = pow(clamp(c, 0.0, 1.0), vec3(1.14)); c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.12);
   c = clamp(c, 0.0, 1.0);
   oC = vec4(c + (hash(gl_FragCoord.xy + fract(uTime) * 61.7) - 0.5) / 160.0, 1.0);
 }`;

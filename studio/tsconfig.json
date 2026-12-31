@@ -1,1 +1,1 @@
-{ "compilerOptions": { "target": "es2023", "module": "esnext", "moduleResolution": "bundler", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "skipLibCheck": true, "lib": ["es2023", "dom", "dom.iterable"], "types": [] }, "include": ["src"] }
+{ "compilerOptions": { "target": "es2023", "module": "esnext", "moduleResolution": "bundler", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "skipLibCheck": true, "lib": ["es2023", "dom", "dom.iterable"], "types": [] }, "include": ["src", "page", "host"] }

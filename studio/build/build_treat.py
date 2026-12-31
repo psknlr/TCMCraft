@@ -60,7 +60,7 @@ if not os.path.exists(b2 + "_col.png"):
     more["lines"] = ln
     more["bands"] = [((0, 0, hz + .085), .012, .10, (0, 0, 1))]
     if heat:
-        more["red"] = [(at(lo + L([-.055, 0, 0])), .021, .55), (at(lo + L([-.040, .058, 0])), .016, .50)]
+        more["red"] = [(at(lo + L([-.055, 0, 0])), .025, .55), (at(lo + L([-.045, .066, 0])), .025, .50)]
     p.paint_body(S2, b2, (1, 2, 3), **more)
 say("painted")
 O = Outfit.__new__(Outfit)

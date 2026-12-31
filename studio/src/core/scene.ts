@@ -9,14 +9,14 @@ export interface Assets {
   image(path: string): Promise<Pixels>;
 }
 export interface MatDef { tile?: string; picture?: string; tint?: V3; rough?: number; metal?: number; emit?: V3; sheen?: number; coat?: number; rel?: string }
-interface MeshDef { name: string; kind: string; nv: number; ni: number; lo: V3; ext: V3; pos: number; nor: number; uv?: number; lmuv?: number; idx: number; wide: boolean; sheet?: string; top?: number; groups: { mat: string; start: number; count: number }[]; morph?: Record<string, { at: number; scale: number }> }
+interface MeshDef { name: string; kind: string; nv: number; ni: number; lo: V3; ext: V3; pos: number; nor: number; uv?: number; lmuv?: number; idx: number; wide: boolean; sheet?: string; top?: number; sheet2?: string; top2?: number; groups: { mat: string; start: number; count: number }[]; morph?: Record<string, { at: number; scale: number }> }
 export interface HairDef { n: number; k: number; width: number; lo: V3; ext: V3; pts: number; light: number; top: number; colour: V3; grey: number }
 
 export interface Mesh {
   name: string; kind: string; vao: WebGLVertexArrayObject; type: number; lo: V3; ext: V3; count: number;
-  groups: { mat: string; start: number; count: number }[]; light: WebGLTexture | null; top: number; morph: [number, number, number]; hidden?: boolean;
+  groups: { mat: string; start: number; count: number }[]; light: WebGLTexture | null; top: number; light2?: WebGLTexture; top2?: number; morph: [number, number, number]; hidden?: boolean;
   /** The packed places and faces, kept where hands need them. */
-  verts?: Float32Array; faces?: Uint32Array; normals?: Float32Array;
+  verts?: Float32Array; faces?: Uint32Array; normals?: Float32Array; uvs?: Float32Array;
 }
 export interface Hair { vao: WebGLVertexArrayObject; pts: WebGLTexture; light: WebGLTexture; w: number; def: HairDef; name: string }
 export interface Env { tex: WebGLTexture; top: number; at: V3; box: [V3, V3]; sh: Float32Array }
@@ -80,9 +80,11 @@ export class Scene {
     if (keep) {
       m.verts = new Float32Array(d.nv * 3); m.normals = new Float32Array(d.nv * 3); m.faces = Uint32Array.from(idx);
       for (let i = 0; i < d.nv; i++) for (let k = 0; k < 3; k++) { m.verts[i * 3 + k] = d.lo[k] + (pos[i * 4 + k] / 65535) * d.ext[k]; m.normals[i * 3 + k] = nor[i * 4 + k] / 127; }
+      if (d.uv !== undefined) m.uvs = new Float32Array(buf.slice(d.uv, d.uv + d.nv * 8));
     }
     this.meshes.push(m);
     if (d.sheet) m.light = picture(gl, await lib.assets.image(`${dir}/${d.sheet}.webp`), { aniso: 4 });
+    if (d.sheet2) { m.light2 = picture(gl, await lib.assets.image(`${dir}/${d.sheet2}.webp`), { aniso: 4 }); m.top2 = d.top2; }
   }
   private strands(gl: GL, name: string, h: HairDef, buf: ArrayBuffer): Hair {
     const total = h.n * h.k, w = 1024, H = Math.ceil(total / w), d = new Uint16Array(w * H * 4);

@@ -2,9 +2,11 @@
 import { type GL, Program, target, type Target } from "./gl.ts";
 import * as S from "./shaders.ts";
 import { type Env, Library, type MatDef, type Mesh, Scene } from "./scene.ts";
+import { TONGUE, type TongueState } from "../tongue/surface.ts";
+import { LUT, lut, type Lamp } from "../tongue/spectra.ts";
 import { identity, lookAt, type M4, ortho, perspective, times, type V3, sub, unit, len, invert } from "./math.ts";
 
-export interface Look { tint?: V3; rough?: number; metal?: number; emit?: V3; coat?: number; tile?: string; sheen?: number; picture?: WebGLTexture | null; glow?: number }
+export interface Look { tint?: V3; rough?: number; metal?: number; emit?: V3; coat?: number; tile?: string; sheen?: number; picture?: WebGLTexture | null; glow?: number; skin?: string }
 /** Something placed by the program: a needle, a finger, a scale pan. */
 export interface Prop { geo: Geo; model: M4; look: Look; hidden?: boolean; shadow?: boolean }
 export interface Geo { vao: WebGLVertexArrayObject; count: number; lo: V3; ext: V3; type: number }
@@ -26,6 +28,10 @@ export class Renderer {
   marks: { at: V3; r: number; c: V3; a: number }[] = [];
   lamp: { at: V3; dir: V3; colour: V3; power: number } = { at: [0, 0, 2], dir: [0, 0, -1], colour: [1, 1, 1], power: 0 };
   shadow = { at: [0, 0, 0.8] as V3, from: [0.25, -0.1, 1] as V3, size: 0.6 };
+  /** The tongue on show, and the lamp whose table colours it. */
+  tongue: TongueState | null = null; tongueLamp: Lamp = "daylight"; private readonly luts = new Map<Lamp, WebGLTexture>();
+  /** Draw the bones: 0 not, 1 through the skin. */
+  xray = 0;
   scale = 1; w = 2; h = 2; stats = { draws: 0, tris: 0 };
   private readonly pr: Record<string, Program> = {};
   private msaa: { fb: WebGLFramebuffer; rb: WebGLRenderbuffer; db: WebGLRenderbuffer } | null = null;
@@ -40,7 +46,7 @@ export class Renderer {
     const hf = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
     this.fmt = hf ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
     const mk = (n: string, v: string, f: string, d: string[] = []): void => { this.pr[n] = new Program(gl, v, f, d); };
-    mk("thing", S.VERT, S.FRAG); mk("skin", S.VERT, S.FRAG, ["SKIN"]); mk("eye", S.VERT, S.EYE); mk("hair", S.HAIR_V, S.HAIR_F); mk("cast", S.VERT, S.DEPTH_F);
+    mk("thing", S.VERT, S.FRAG); mk("skin", S.VERT, S.FRAG, ["SKIN"]); mk("eye", S.VERT, S.EYE); mk("tongue", S.VERT, TONGUE); mk("hair", S.HAIR_V, S.HAIR_F); mk("cast", S.VERT, S.DEPTH_F);
     mk("down", S.SCREEN_V, S.DOWN_F); mk("up", S.SCREEN_V, S.UP_F); mk("final", S.SCREEN_V, S.FINAL_F);
     this.empty = gl.createVertexArray()!;
     this.white = gl.createTexture()!;
@@ -149,12 +155,12 @@ export class Renderer {
       p.f("uHasAlb", a ? 1 : 0).f("uHasRel", r ? 1 : 0).tex("uAlb", a ?? this.white).tex("uRel", r ?? this.white);
     };
     for (const sc of this.scenes) for (const m of sc.meshes) {
-      if (m.hidden || m.kind === "skin") continue;
+      if (m.hidden || m.kind === "skin" || m.kind === "tongue" || m.kind === "deep") continue;
       const fixed = m.kind === "static";
       p.m("uModel", ID).f("uLo", ...m.lo).f("uExt", ...m.ext).f("uMorph", this.person.breath * m.morph[0], this.person.blink * m.morph[1], this.person.speak * m.morph[2], 0).f("uBoxed", fixed ? 1 : 0);
       gl.bindVertexArray(m.vao);
       for (const g of m.groups) {
-        const d = sc.mats[g.mat] ?? (m.kind === "mouth" ? { tint: [0.30, 0.05, 0.045] as V3, rough: 0.25 } : {});
+        const d = sc.mats[g.mat] ?? (m.kind === "mouth" ? { tint: (this.tongue ? [0.055, 0.008, 0.007] : [0.30, 0.05, 0.045]) as V3, rough: 0.35 } : {});
         mat(d, d.picture ? this.lib.ready.get(`prints/${d.picture}.webp`) ?? null : null);
         p.tex("uLight", m.light ?? this.white).f("uTop", m.top).f("uHasLm", m.light ? 1 : 0);
         gl.drawElements(gl.TRIANGLES, g.count, m.type, g.start * (m.type === gl.UNSIGNED_INT ? 4 : 2));
@@ -163,28 +169,60 @@ export class Renderer {
     }
     p.f("uHasLm", 0).f("uBoxed", 0).f("uMorph", 0, 0, 0, 0);
     for (const q of this.props) {
-      if (q.hidden) continue;
+      if (q.hidden || q.look.skin) continue;
       p.m("uModel", q.model).f("uLo", ...q.geo.lo).f("uExt", ...q.geo.ext);
       mat(q.look as Look & MatDef, q.look.picture ?? null);
       gl.bindVertexArray(q.geo.vao);
       gl.drawElements(gl.TRIANGLES, q.geo.count, q.geo.type, 0);
       this.stats.draws++; this.stats.tris += q.geo.count / 3;
     }
+    // ---- the bones, when he is looked through
+    if (this.xray > 0) {
+      p = setup("thing"); p.f("uHasLm", 0).f("uBoxed", 0).f("uMorph", 0, 0, 0, 0).m("uModel", ID);
+      for (const sc of this.scenes) for (const m of sc.meshes) if (m.kind === "deep" && !m.hidden) {
+        p.f("uLo", ...m.lo).f("uExt", ...m.ext); mat(sc.mats[m.groups[0].mat] ?? {}, null);
+        gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, m.type, 0); this.stats.draws++; this.stats.tris += m.count / 3;
+      }
+      gl.enable(gl.CULL_FACE);
+      gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE);
+    }
     // ---- skin
     p = setup("skin");
     const mk = new Float32Array(64), mc = new Float32Array(64), n = Math.min(16, this.marks.length);
     this.marks.slice(0, 16).forEach((m, i) => { mk.set([...m.at, m.r], i * 4); mc.set([...m.c, m.a], i * 4); });
-    p.i("uMarkN", n).v4("uMarks[0]", mk).v4("uMarkC[0]", mc).f("uPress", ...this.press.at, this.press.radius).f("uPressN", ...this.press.dir, this.press.depth).m("uModel", ID);
+    p.i("uMarkN", n).v4("uMarks[0]", mk).v4("uMarkC[0]", mc).f("uPress", ...this.press.at, this.press.radius).f("uPressN", ...this.press.dir, this.press.depth).m("uModel", ID).f("uSee", this.xray);
     const b2 = (p as unknown as { unit: number }).unit;
     for (const sc of this.scenes) for (const m of sc.meshes) {
       if (m.hidden || m.kind !== "skin") continue;
       const dir = sc.dir, f = `${dir}/${sc.meta.skin[m.name]}`;
       (p as unknown as { unit: number }).unit = b2;
-      p.tex("uAlb", this.tileOf(f, "col") ?? this.white).tex("uRel", this.tileOf(f, "rel") ?? this.white).tex("uMicro", this.tileOf("tiles/leather", "rel") ?? this.white).tex("uLight", m.light ?? this.white);
-      p.f("uGlow", m.name === "head" ? 13 : 22).f("uTop", m.top).f("uHasLm", m.light ? 1 : 0).f("uLo", ...m.lo).f("uExt", ...m.ext).f("uMorph", this.person.breath * m.morph[0], this.person.blink * m.morph[1], this.person.speak * m.morph[2], 0);
+      p.tex("uAlb", this.tileOf(f, "col") ?? this.white).tex("uRel", this.tileOf(f, "rel") ?? this.white).tex("uMicro", this.tileOf("tiles/leather", "rel") ?? this.white).tex("uLight", (this.tongue?.under ? m.light2 : null) ?? m.light ?? this.white);
+      p.f("uGlow", m.name === "head" ? 13 : 22).f("uTop", (this.tongue?.under ? m.top2 : 0) || m.top).f("uHasLm", m.light ? 1 : 0).f("uLo", ...m.lo).f("uExt", ...m.ext).f("uMorph", this.person.breath * m.morph[0], this.person.blink * m.morph[1], this.person.speak * m.morph[2], 0);
       gl.bindVertexArray(m.vao);
       gl.drawElements(gl.TRIANGLES, m.count, m.type, 0);
       this.stats.draws++; this.stats.tris += m.count / 3;
+    }
+    if (this.xray > 0) { gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); }
+    p.f("uSee", 0).i("uMarkN", 0).f("uPress", 0, 0, 0, 1).f("uPressN", 0, 0, -1, 0).f("uMorph", 0, 0, 0, 0).f("uGlow", 20);
+    for (const q of this.props) {
+      if (q.hidden || !q.look.skin) continue;
+      (p as unknown as { unit: number }).unit = b2;
+      p.tex("uAlb", this.tileOf(q.look.skin, "col") ?? this.white).tex("uRel", this.tileOf(q.look.skin, "rel") ?? this.white).tex("uMicro", this.tileOf("tiles/leather", "rel") ?? this.white).tex("uLight", this.white);
+      p.f("uTop", 1).f("uHasLm", 2).m("uModel", q.model).f("uLo", ...q.geo.lo).f("uExt", ...q.geo.ext);
+      gl.bindVertexArray(q.geo.vao); gl.drawElements(gl.TRIANGLES, q.geo.count, q.geo.type, 0); this.stats.draws++; this.stats.tris += q.geo.count / 3;
+    }
+    // ---- the tongue
+    if (this.tongue) {
+      const t = this.tongue;
+      p = this.room(this.pr.tongue.use()).m("uVP", vp).m("uShadowVP", svp).m("uModel", ID).f("uPress", 0, 0, 0, 0).f("uLamp", ...this.lamp.at, this.lamp.power).f("uLampC", ...this.lamp.colour).f("uLampN", ...this.lamp.dir);
+      p.f("uA", t.blood, t.edge, t.tip, t.wet).f("uB", t.coat, t.greasy, t.yellow, t.stain).f("uC2", t.teeth, t.veins, t.swell, 0).i("uScrN", Math.min(6, t.scrape.length));
+      const sc6 = new Float32Array(24); t.scrape.slice(-6).forEach((c, i) => sc6.set(c, i * 4)); p.v4("uScr[0]", sc6).tex("uLut", this.table(this.tongueLamp));
+      const b4 = (p as unknown as { unit: number }).unit;
+      for (const sc of this.scenes) for (const m of sc.meshes) if (m.kind === "tongue" && !m.hidden && (m.name === "under") === t.under) {
+        (p as unknown as { unit: number }).unit = b4;
+        p.tex("uLight", m.light ?? this.white).f("uTop", m.top).f("uUnder", t.under ? 1 : 0).f("uLo", ...m.lo).f("uExt", ...m.ext).f("uMorph", t.swell * m.morph[0], t.teeth * m.morph[1], this.person.speak * m.morph[2], 0);
+        gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, m.type, 0); this.stats.draws++; this.stats.tris += m.count / 3;
+      }
     }
     // ---- eyes
     const ball = (this.ball ??= this.geo(sphere(40, 28)));
@@ -231,6 +269,11 @@ export class Renderer {
     gl.depthMask(true);
   }
   private ball: Geo | null = null;
+  private table(l: Lamp): WebGLTexture {
+    let t = this.luts.get(l);
+    if (!t) { const gl = this.gl; t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, LUT.blood * LUT.yellow, LUT.coat, 0, gl.RGBA, gl.UNSIGNED_BYTE, lut(l)); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); this.luts.set(l, t); }
+    return t;
+  }
 }
 
 export function sphere(nu: number, nv: number): Shape {

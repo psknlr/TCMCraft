@@ -20,7 +20,7 @@ def noise(p, freq, seed=0):
     n = p[..., 0].size
     if n > 400000:   # in pieces, on every core
         flat = p.reshape(-1, 3)
-        parts = _pool.map(lambda c: noise(c, freq, seed), np.array_split(flat, 8))
+        parts = _pool.map(lambda c: noise(c, freq, seed), np.array_split(flat, n // 300000 + 1))
         return np.concatenate(list(parts)).reshape(p.shape[:-1])
     q = p * np.float32(freq) + np.float32(1000)
     i = np.floor(q)
