@@ -29,6 +29,8 @@ Run `python build/measure_skin.py <tan|lim|ong>` and `node tools/test.ts` to rep
 | Healthy tongue, bare edge | 65.5 22.5 6.1 | 68.0 24.8 5.2 | [2] |
 | Radial artery depth at cun, guan, chi | 3.60, 2.74, 3.36 mm (set) | 3.60, 2.74, 3.36 mm | [3] |
 | Cun and chi from guan | 11.4 mm distal, 14.9 mm proximal (set) | the same | [3] |
+| Radial artery, in from the wrist's thumb side at guan | 11.5, 9.2, 10.5 mm (Mr Tan, Ms Lim, Mr Ong; set at a fifth of the wrist's width) | 9.4 mm (SD 1.1) from the radial styloid to where its palmar branch leaves | [6] |
+| Each fingertip from its place on the artery | 2.3 to 3.8 mm; index 14.9 mm from guan, ring 17.6 mm, as fingertips are too wide to stand closer | cun 11.4 mm, chi 14.9 mm | [3], `tools/wrist.ts` |
 | Line between the iliac crests | 5 mm from the lower edge of L4 | L4 body or its lower edge in most men | [4] |
 | BL23 depth taught | 20 to 31 mm | 0.8 to 1.2 cun (20 to 31 mm) | [5] |
 | Lamps | 6501 K, 4773 K, 2560 K (computed) | daylight D65, ring light, warm lamp | `src/tongue/spectra.ts` |
@@ -40,6 +42,8 @@ Run `python build/measure_skin.py <tan|lim|ong>` and `node tools/test.ts` to rep
 3. Kim J et al. 2015, [doi 10.1155/2015/381634](https://doi.org/10.1155/2015/381634). PubMed.
 4. Snider KT et al. 2008, [doi 10.1097/BRS.0b013e318166f58c](https://doi.org/10.1097/BRS.0b013e318166f58c). PubMed.
 5. Gao et al. 2017, [doi 10.13703/j.0255-2930.2017.08.012](https://doi.org/10.13703/j.0255-2930.2017.08.012). PubMed. A safe depth depends on the patient's build: Chen et al. 2022, [doi 10.13703/j.0255-2930.20210820-k0007](https://doi.org/10.13703/j.0255-2930.20210820-k0007). PubMed.
+
+6. Kasikcioglu N et al. 2024, [doi 10.1007/s00276-024-03554-z](https://doi.org/10.1007/s00276-024-03554-z). PubMed. Measured from bone in 19 dissected hands, so it is a check of the right neighbourhood, not of the same distance.
 
 Point locations follow the WHO Standard Acupuncture Point Locations in the Western Pacific Region (2008).
 Blood's absorption is from S. Prahl's tables (omlc.org).
@@ -89,6 +93,7 @@ node tools/facts.mjs --check                                   # the studio's fa
 node --experimental-transform-types tools/test.ts              # every procedure's rules, for all seven cases
 xvfb-run -a node --experimental-transform-types tools/walk.ts <assets>   # works every procedure to its end, all seven cases
 sh offscreen/build.sh && xvfb-run -a node --experimental-transform-types tools/page.test.ts dist   # a simulated visitor presses everything
+xvfb-run -a node --experimental-transform-types tools/wrist.ts <assets>  # where the three fingertips rest on each wrist
 tools/shot.sh <assets> out.png needle do=needles               # a picture of any station, worked by a script
 ```
 
@@ -105,5 +110,6 @@ generated from the cases · `page` the standalone page · `host` ClinicalCraft's
 - Not yet opened in a real browser or on a phone; `page.test.ts` simulates the page (jsdom, found through `DOM_FROM`) and draws offscreen.
 - The lobby is not rebuilt, and the needling of the two insomnia cases (face up) has no station.
 - Needle depths other than BL23, needle feel and tuina pressure are authored for teaching and unreviewed by a clinician.
-- Ms Lim's sleeve gathers under the arm, and the hands are smoother than real ones.
+- Shoulder width, seated, is 45.8, 39.4 and 44.8 cm; no published table was checked against it.
+- Cloth does not move with the breath, and hair is still as it was combed.
 - The packed page is 48 MB in all, about 10 MB before the first view. The built scenes are not in the repository; build them as above.

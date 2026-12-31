@@ -160,6 +160,8 @@ def head(s, F, o, jo):
         cheek = smooth(-0.006, 0.012, (mz + 0.004 + np.maximum(0, ax - 0.03) * 0.75) - z)
         lipz = np.exp(-((ax) / 0.030) ** 4) * smooth(nz - 0.005, nz - 0.013, z) * smooth(mz - 0.001, mz + 0.004, z)
         b = np.clip(jaw * np.maximum(cheek, lipz), 0, 1) * (1 - smooth(0.02, 0.25, m["lips"])) * (0.75 + 0.35 * mid)
+        if o.get("join") is not None:            # it has thinned out before the neck's own sheet begins
+            b = b * smooth(.003, .024, cKDTree(o["join"]).query(P, workers=4)[0])
         roots, _, _, _ = scatter(s.v, s.tri, 4.2e5, sd)
         d, _ = cells(P, roots, 1)
         dot = smooth(0.00042, 0.00016, d)
@@ -252,9 +254,9 @@ def palms(P, N, jo):
             for _ in range(6):
                 c[1:-1] = (c[:-2] + 2 * c[1:-1] + c[2:]) / 4
             return c
-        lines += [(on([(.78, 1.12), (.80, .80), (.86, .48), (.97, .22)]), .0011, .00080),        # under the fingers
-                  (on([(.72, -.10), (.68, .22), (.58, .55), (.44, .88)]), .0011, .00080),        # across the palm
-                  (on([(.74, -.12), (.62, .16), (.40, .30), (.18, .32), (.04, .26)]), .0013, .00095),   # round the thumb's pad
+        lines += [(on([(.78, 1.12), (.80, .80), (.86, .48), (.97, .22)]), .0011, .00058),        # under the fingers
+                  (on([(.72, -.10), (.68, .22), (.58, .55), (.44, .88)]), .0011, .00058),        # across the palm
+                  (on([(.74, -.12), (.62, .16), (.40, .30), (.18, .32), (.04, .26)]), .0013, .00064),   # round the thumb's pad
                   (on([(-.03, -.05), (-.045, .40), (-.03, .92)]), .0010, .00070), (on([(-.10, .0), (-.115, .42), (-.10, .86)]), .0008, .00035)]
         for fi in (2, 3, 4, 5):
             a = [to_b(jo[f"finger{fi}-{g}.{sd}"][0]) for g in (1, 2, 3)] + [to_b(jo[f"finger{fi}-3.{sd}"][1])]

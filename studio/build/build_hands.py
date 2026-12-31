@@ -202,6 +202,9 @@ for name, (kw, (kind, fs), tilt) in SHAPES.items():
     if kind in ("tips", "ulnar", "row"):         # the lowest flesh touches nought
         near = np.linalg.norm(V[:, :2], axis=1) < .028
         V[:, 2] -= np.percentile(V[near][:, 2], .4)
+    else:
+        E = (np.array(ends) - c) @ R.T
+        print(name, "pinch gap mm", round(float(np.linalg.norm(E[0] - E[1]) * 1000), 1))
     if laid:                                     # the finer mesh rounds the pads: centre the three on their measured places
         off = np.zeros(3)
         for x0, want in ((PLACES[0], -.0114), (0, 0), (PLACES[2], .0149)):
@@ -212,14 +215,28 @@ for name, (kw, (kind, fs), tilt) in SHAPES.items():
         off[2] = 0
         V -= off
         c = c + off @ R                          # the sleeve goes with it
-    else:
-        E = (np.array(ends) - c) @ R.T
-        print(name, "pinch gap mm", round(float(np.linalg.norm(E[0] - E[1]) * 1000), 1))
     # the sleeve: a cuff round the forearm
-    a_ = ((wr + (el - wr) / np.linalg.norm(el - wr) * np.array([.062, .075, .10, .150, .20])[:, None]) - c) @ R.T
-    if kind in ("tips", "ulnar"):
-        a_ = a_ - [0, 0, 0]
-    sl = tube(a_, [.0400, .0395, .0410, .0440, .0480], coat, 40, "sleeve")
+    d_ = (el - wr) / np.linalg.norm(el - wr)
+    along = np.concatenate([[.0610, .0600, .0615, .066, .075, .0795, .082], np.linspace(.090, .56, 44)])
+    rad = np.concatenate([[.0385, .0398, .0404, .0404, .0403, .0403, .0395], np.interp(np.linspace(.090, .56, 44), [.09, .20, .32, .56], [.0400, .0470, .0540, .0640])])
+    a_ = ((wr + d_ * along[:, None]) - c) @ R.T
+    sl = tube(a_, rad.tolist(), coat, 44, "sleeve")
+    uv_ = np.zeros(len(sl.data.loops) * 2, np.float32)         # a fine poplin, not a knit
+    sl.data.uv_layers["uv"].data.foreach_get("uv", uv_)
+    sl.data.uv_layers["uv"].data.foreach_set("uv", (uv_.reshape(-1, 2) * [3, 3]).astype(np.float32).reshape(-1))
+    co_ = np.zeros(len(sl.data.vertices) * 3, np.float32)       # it is cloth: folds gather towards the cuff
+    sl.data.vertices.foreach_get("co", co_)
+    co_ = co_.reshape(-1, 3).astype(float)
+    ax_ = (a_[-1] - a_[0]) / np.linalg.norm(a_[-1] - a_[0])
+    t_ = (co_ - a_[0]) @ ax_
+    rd_ = co_ - a_[0] - t_[:, None] * ax_
+    rn_ = rd_ / (np.linalg.norm(rd_, axis=1, keepdims=True) + 1e-9)
+    w_ = np.cross(ax_, [0.3, 0.2, 0.9])
+    an_ = np.arctan2(rn_ @ (w_ / np.linalg.norm(w_)), rn_ @ np.cross(ax_, w_ / np.linalg.norm(w_)))
+    k_ = smooth(.020, .050, t_) * smooth(0, .01, np.linalg.norm(rd_, axis=1))
+    fold = .0030 * np.sin(t_ * 95 + 1.6 * np.sin(an_ * 1 + 1) + 2.2 * noise(co_, 14, 5)) * np.exp(-t_ / .16) + .0034 * fbm(co_, 11, 3, 9) + .0010 * fbm(co_, 45, 2, 4)
+    sl.data.vertices.foreach_set("co", (co_ + rn_ * (fold * k_)[:, None]).astype(np.float32).reshape(-1))
+    sl.data.update()
     f, uv = m["f"], m["uv"]
     key = np.concatenate([f.reshape(-1, 1), np.round(uv.reshape(-1, 2) * 65535).astype(int)], 1)
     _, first, iv = np.unique(key, axis=0, return_index=True, return_inverse=True)

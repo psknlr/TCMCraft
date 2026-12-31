@@ -409,6 +409,64 @@ def bridge(v, k=.9):
     return out
 
 
+def fill_out(v, f, w, wide=.018, ok=None):
+    """The body as a lined garment meets it: each place moved to the middle of the skin round it, every bit of skin
+    counting by its size. w: how far, 0..1."""
+    a = np.linalg.norm(np.cross(v[f[:, 2]] - v[f[:, 0]], v[f[:, 3]] - v[f[:, 1]]), axis=1) / 8
+    A = sum(np.bincount(f[:, k], a, len(v)) for k in range(4))
+    if ok is not None:
+        A = A * ok
+    k = np.flatnonzero(w > 0)
+    out = v.copy()
+    t = cKDTree(v)
+    for i, nb in zip(k, t.query_ball_point(v[k], wide * 2.2, workers=4)):
+        nb = np.array(nb)
+        q = A[nb] * np.exp(-((v[nb] - v[i]) ** 2).sum(1) / (2 * wide ** 2))
+        if q.sum() > 0:
+            out[i] = v[i] * (1 - w[i]) + (v[nb] * q[:, None]).sum(0) / q.sum() * w[i]
+    return out
+
+
+def unfold(s, f, rest, w, wide=.012):
+    """Where the garment's corners crowd, the cloth solver can fold them over one another. Each is put where its flat
+    neighbourhood says it belongs: a plane fitted from the resting place to the hung one, by size of cloth."""
+    a = np.linalg.norm(np.cross(rest[f[:, 2]] - rest[f[:, 0]], rest[f[:, 3]] - rest[f[:, 1]]), axis=1) / 8
+    A = sum(np.bincount(f[:, k], a, len(s)) for k in range(4))
+    out, k = s.copy(), np.flatnonzero(w > .01)
+    for i, nb in zip(k, cKDTree(rest).query_ball_point(rest[k], wide * 2.4, workers=4)):
+        nb = np.array(nb)
+        d = rest[nb] - rest[i]
+        q = A[nb] * np.exp(-(d ** 2).sum(1) / (2 * wide ** 2))
+        X = np.concatenate([np.ones((len(nb), 1)), d / wide], 1)
+        M = (X * q[:, None]).T @ X
+        c = np.linalg.solve(M + np.eye(4) * np.trace(M) * 1e-3 * [0, 1, 1, 1], (X * q[:, None]).T @ s[nb])
+        out[i] = s[i] * (1 - w[i]) + c[0] * w[i]
+    return out
+
+
+def ease(v, w, wide=.024):
+    """Cloth over a chest shows its volume, not its detail: the front's depth evened over `wide`, where w says. Done on
+    an even grid, as the garment's own corners crowd together just where it matters."""
+    from scipy.ndimage import gaussian_filter
+    mid = np.median(v[np.abs(v[:, 0]) < .10][:, 1])
+    fr = v[:, 1] < mid
+    x0, z0, st = -.22, v[:, 2].min(), .005
+    X, Z = np.meshgrid(np.arange(x0, .221, st), np.arange(z0, v[:, 2].max() + st, st), indexing="ij")
+    d, i = cKDTree(v[fr][:, [0, 2]]).query(np.stack([X.ravel(), Z.ravel()], 1), k=4)
+    q = 1 / (d + 1e-3)
+    y = ((v[fr][:, 1][i] * q).sum(1) / q.sum(1)).reshape(X.shape)
+    m = (d[:, 0] < .014).reshape(X.shape).astype(float)
+    s = wide / st
+    D = gaussian_filter(y * m, s) / np.maximum(gaussian_filter(m, s), 1e-3) - y
+    D = gaussian_filter(D * m, 1.0)
+    a, b = np.clip((v[:, 0] - x0) / st, 0, X.shape[0] - 1.001), np.clip((v[:, 2] - z0) / st, 0, X.shape[1] - 1.001)
+    i, j = a.astype(int), b.astype(int)
+    a, b = a - i, b - j
+    out = v.copy()
+    out[:, 1] += (D[i, j] * (1 - a) * (1 - b) + D[i + 1, j] * a * (1 - b) + D[i, j + 1] * (1 - a) * b + D[i + 1, j + 1] * a * b) * w * fr
+    return out
+
+
 def shirt(O, sleeve=.58, gap=.010, hem=.02, frames=40, neck_out=.012, shrink=-.025):
     J, r, sl, arm, hip, neck = regions(O)
     nz = neck[2] + neck_out + (r[:, 1] - neck[1]) * .55

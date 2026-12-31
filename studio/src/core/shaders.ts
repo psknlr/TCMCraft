@@ -104,6 +104,7 @@ void main() {
     // light that has wandered under the skin has forgotten the fine relief: red most, blue least
     vec3 kr = clamp(skyLight(normalize(mix(g, n, 0.55))) / sky, 0.4, 1.8), kb = clamp(skyLight(normalize(g + (n - g) * 1.7)) / sky, 0.35, 1.9);
     irr *= vec3(kr.r, mix(kr.g, kb.g, 0.75), kb.b);
+    irr.gb = max(irr.gb, irr.r * vec2(0.64, 0.50)); // thin rims glow, but never pure red
 #else
     irr *= clamp(skyLight(n) / sky, 0.45, 1.7);
 #endif

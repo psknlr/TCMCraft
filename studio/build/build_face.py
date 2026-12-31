@@ -136,6 +136,8 @@ S2 = sz(1024)
 b2 = f"{CACHE}/{who}_body{S2}"
 if not os.path.exists(b2 + "_col.png"):
     p.paint_body(S2, b2)
+if "paint" in sys.argv:
+    sys.exit()
 say("painted")
 hm, bm_ = skin_material("skin_head", b1), skin_material("skin_body", b2)
 part, r = m["part"], m["rest"][m["f"]].mean(1)

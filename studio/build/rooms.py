@@ -298,6 +298,10 @@ def panel(c, look, w, h, power, tint=(1, .93, .84)):
     aim(o, look)
     o.rotation_euler = (Vector(look) - Vector(c)).to_track_quat("Z", "Y").to_euler()
     o.name = "panel"
+    back = sheet((0, 0, 0), w * 1.02, h * 1.02, material("panel_back", col=(.03, .03, .03), rough=1))       # it shines one way only
+    d = (Vector(look) - Vector(c)).normalized()
+    back.location = Vector(c) - d * .01
+    back.rotation_euler = o.rotation_euler
     return o
 
 

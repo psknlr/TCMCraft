@@ -40,19 +40,26 @@ O.n = normals(O.v, tris(O.f, O.uv)[0])
 O.J = {k: (to_b(a), to_b(b)) for k, (a, b) in p.jo.items()}
 if not os.path.exists(c1):
     if p.o["sex"] == "female":       # a lined front hides what the body model has under it
-        w_ = smooth(.20, .15, np.abs(O.rest[:, 0])) * smooth(O.J["neck01"][0][2] - .06, O.J["neck01"][0][2] - .11, O.rest[:, 2]) * smooth(O.J["upperleg01.L"][0][2] - .02, O.J["upperleg01.L"][0][2] + .04, O.rest[:, 2]) * (O.arm < .2)
-        b_ = O.v.copy()
-        for _ in range(3):
-            b_ = b_ * (1 - w_[:, None]) + soften(b_, O.f, 14) * w_[:, None]
-        O.v = b_
+        ok_ = (O.arm < .2) & (np.abs(O.rest[:, 0]) < .22)
+        w_ = smooth(O.J["neck01"][0][2] - .06, O.J["neck01"][0][2] - .11, O.rest[:, 2]) * smooth(O.J["upperleg01.L"][0][2] - .02, O.J["upperleg01.L"][0][2] + .04, O.rest[:, 2]) * ok_ * (O.rest[:, 1] < O.J["upperarm01.L"][0][1] + .02)
+        for _ in range(2):
+            O.v = fill_out(O.v, O.f, w_, .020, ok_)
         O.n = normals(O.v, tris(O.f, O.uv)[0])
     s, f, nk, rs = shirt(O, frames=40, sleeve=.60 if p.o["sex"] == "male" else .50)
     cv, cf = collar(O, nk)
     t, tf = trousers(O, frames=18)
-    if p.o["sex"] == "female":
-        w_ = smooth(.19, .15, np.abs(rs[:, 0])) * smooth(O.J["neck01"][0][2] - .07, O.J["neck01"][0][2] - .12, rs[:, 2]) * (rs[:, 1] < O.J["upperarm01.L"][0][1]) * smooth(rs[:, 2].min() + .02, rs[:, 2].min() + .05, rs[:, 2])
-        s = s * (1 - w_[:, None]) + soften(bridge(soften(s, f, 26), .9), f, 40) * w_[:, None]
+    d_, i_ = cKDTree(O.v).query(s, k=4)          # and nowhere under the skin
+    q_ = ((s[:, None] - O.v[i_]) * O.n[i_]).sum(-1).min(1)
+    s = s + O.n[i_].mean(1) * (np.maximum(.0035 - q_, 0) * (d_[:, 0] < .03))[:, None]
+    if p.o["sex"] == "female":       # the garment's corners crowd where the body's do: even out what they crumpled
+        w_ = smooth(.165, .145, np.abs(s[:, 0])) * smooth(s[:, 2].max() - .05, s[:, 2].max() - .10, s[:, 2]) * smooth(s[:, 2].min() + .012, s[:, 2].min() + .03, s[:, 2])
+        for r_ in (.012, .014, .014):
+            s = unfold(s, f, rs, w_, r_)
+    w_ = smooth(.170, .135, np.abs(s[:, 0])) * smooth(s[:, 2].max() - .06, s[:, 2].max() - .12, s[:, 2]) * smooth(s[:, 2].min() + .015, s[:, 2].min() + .05, s[:, 2])
+    s = ease(s, w_, .016 if p.o["sex"] == "female" else .012)
     np.savez(c1, s=s, f=f, rs=rs, cv=cv, cf=cf, t=t, tf=tf)
+if "cloth" in sys.argv:
+    sys.exit()
 Z = np.load(c1)
 say("dressed")
 G, k = consult(dict(wrist=WRIST, belly=-.16, seat=.45))

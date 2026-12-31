@@ -12,7 +12,7 @@ WHO = {
         skin=dict(tone=1.12, age=.72, beard=.75, seed=3, ruddy=.8, blood=.25, sun=.4, lipblood=.60),
         hair=dict(kind="man", n=38000, seed=5, long=.036, recede=.002), hair_colour=(.012, .010, .009), grey=.09, brow=1.05, glasses=True),
     "lim": dict(sex="female", age=47, height=158, weight=52, muscle=0.42,
-        face={"eyes/@eye-trans-out": .45, "measure/measure-shoulder-dist-decr": .55, "measure/measure-bust-circ-decr": .35, "measure/measure-upperarm-circ-decr": .40, "eyes/@eye-height1-incr": .35, "eyes/@eye-height2-incr": .20, "eyebrows/eyebrows-trans-up": .20, "mouth/mouth-upperlip-volume-incr": .30, "mouth/mouth-lowerlip-volume-incr": .35, "mouth/mouth-cupidsbow-incr": .3, "nose/nose-point-width-decr": .25, "eyes/@eye-epicanthus-in": .1, "cheek/@cheek-bones-incr": .35, "cheek/@cheek-inner-decr": .25, "nose/nose-volume-decr": .45, "nose/nose-width3-decr": .35, "nose/nose-scale-vert-incr": .15, "chin/chin-triangle": .55, "chin/chin-width-decr": .3, "head/head-oval": .8, "head/head-scale-horiz-decr": .05,
+        face={"eyes/@eye-trans-out": .45, "measure/measure-shoulder-dist-decr": .55, "measure/measure-bust-circ-decr": .35, "measure/measure-upperarm-circ-decr": .40, "eyes/@eye-height1-incr": .35, "eyes/@eye-height2-incr": .20, "eyebrows/eyebrows-trans-up": .20, "mouth/mouth-upperlip-volume-incr": .12, "mouth/mouth-lowerlip-volume-incr": .25, "nose/nose-point-width-decr": .25, "eyes/@eye-epicanthus-in": .1, "cheek/@cheek-bones-incr": .35, "cheek/@cheek-inner-decr": .25, "nose/nose-volume-decr": .45, "nose/nose-width3-decr": .35, "nose/nose-scale-vert-incr": .15, "chin/chin-triangle": .55, "chin/chin-width-decr": .3, "head/head-oval": .8, "head/head-scale-horiz-decr": .05,
               "mouth/mouth-angles-down": .05, "mouth/mouth-scale-horiz-decr": .1, "eyes/@eye-scale-incr": .3, "eyes/@eye-eyefold-angle-up": .2, "neck/neck-scale-horiz-decr": .3, "expression/units/asian/mouth-open": -.05},
         skin=dict(tone=.80, age=.42, beard=0, seed=11, ruddy=.45, blood=.15, bags=.42, sun=.2, lipblood=.62),
         hair=dict(kind="tied", n=40000, seed=9), hair_colour=(.014, .010, .008), grey=.05, brow=.72, glasses=False),
@@ -75,7 +75,8 @@ class Person:
         m = self.refined([0, 4, 5], 2)
         s = Surface(m, [0, 5], size, self.names)
         s.scalp = self.scalp_shade(s)
-        return self._save(s, *head(s, self.F, self.o["skin"], self.jo), out)
+        both = np.intersect1d(self.f[self.part == 0], self.f[self.part == 1])
+        return self._save(s, *head(s, self.F, {**self.o["skin"], "join": self.rest[both]}, self.jo), out)
 
     def paint_body(self, size, out, parts=(1, 2, 3), **more):
         m = self.refined(list(parts), 1)
