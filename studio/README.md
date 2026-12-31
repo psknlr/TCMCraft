@@ -87,6 +87,7 @@ CLINICALCRAFT_HANDS_ON=../TCMCraft/studio npm run build
 ```bash
 node tools/facts.mjs --check                                   # the studio's facts are the cases'
 node --experimental-transform-types tools/test.ts              # every procedure's rules, for all seven cases
+xvfb-run -a node --experimental-transform-types tools/walk.ts <assets>   # works every procedure to its end, all seven cases
 sh offscreen/build.sh && xvfb-run -a node --experimental-transform-types tools/page.test.ts dist   # a simulated visitor presses everything
 tools/shot.sh <assets> out.png needle do=needles               # a picture of any station, worked by a script
 ```
@@ -97,3 +98,12 @@ tools/shot.sh <assets> out.png needle do=needles               # a picture of an
 procedures' rules, with no drawing in them · `src/app` the stations and their controls · `src/data` facts
 generated from the cases · `page` the standalone page · `host` ClinicalCraft's way in · `build` the Blender side ·
 `offscreen` drawing without a browser, for tests and pictures.
+
+## Known gaps
+
+- Speed is unmeasured on a real graphics card: checks draw on a software renderer (about 57 draws and 500,000 to 680,000 triangles a frame). The picture lowers its own resolution when frames run late.
+- Not yet opened in a real browser or on a phone; `page.test.ts` simulates the page (jsdom, found through `DOM_FROM`) and draws offscreen.
+- The lobby is not rebuilt, and the needling of the two insomnia cases (face up) has no station.
+- Needle depths other than BL23, needle feel and tuina pressure are authored for teaching and unreviewed by a clinician.
+- Ms Lim's sleeve gathers under the arm, and the hands are smoother than real ones.
+- The packed page is 48 MB in all, about 10 MB before the first view. The built scenes are not in the repository; build them as above.

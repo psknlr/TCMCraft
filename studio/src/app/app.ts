@@ -40,7 +40,7 @@ export function mount(root: HTMLElement, o: Options): Mounted {
   /** The panel again, with the focus left where it was. */
   function draw(): void {
     if (!work) return; const a = document.activeElement as HTMLElement | null, id = a && panel.contains(a) ? a.id || a.textContent : null, y = panel.scrollTop;
-    panel.replaceChildren(...work.panel().filter((n) => !(n instanceof HTMLElement && n.tagName === "SPAN" && !n.childNodes.length)), h("p", { class: "small", text: t(facts.disclaimer) })); panel.scrollTop = y;
+    panel.replaceChildren(...work.panel().filter((n) => !(n instanceof HTMLElement && n.tagName === "SPAN" && !n.childNodes.length)), h("p", { class: "small", text: t(facts.disclaimer) + t(T(" Not reviewed by a clinician; needle depths and pressures are teaching values. Bones and kidneys: HuBMAP Human Reference Atlas, CC BY 4.0, adapted. Bodies: MakeHuman, CC0.", "本模拟未经临床医师审核；进针深度与手法力度为教学设定。骨骼与肾脏：HuBMAP人体参考图谱，CC BY 4.0，有改动；人体：MakeHuman，CC0。")) })); panel.scrollTop = y;
     if (id) for (const e of panel.querySelectorAll<HTMLElement>("button,input")) if (e.id === id || e.textContent === id) { e.focus({ preventScroll: true }); break; }
   }
   function bar(): void {
