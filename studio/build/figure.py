@@ -3,12 +3,13 @@ from dress import *
 from kit import *
 
 TURN = 100
+THREAD = {"tan": (.135, .262, .43), "lim": (.52, .315, .37), "ong": (.44, .43, .33)}
 SHIRT = {"tan": (1, 1, 1), "lim": (4.2, 1.2, .85), "ong": (3.4, 1.7, .72)}
 
 
 class Figure:
     def __init__(self, who, pose, level=2, seat=.45, wrist=None):
-        self.p = p = Person(who)
+        self.p = p = Person(who, "seated" if pose == "seated" else "whole")
         self.pose_name = pose
         self.q = q = (seated if pose == "seated" else prone)(p.dm)
         dm = q.apply()
@@ -148,7 +149,7 @@ def lenses(F):
     return np.array(V), np.array(T)
 
 
-def skin_material(name, base_, sss=.0022):
+def skin_material(name, base_, sss=.0014):
     m = material(name, picture=base_ + "_col.png", rough=None)
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]

@@ -212,8 +212,10 @@ hide("under")
 P2 = light(head_o, sz(1024), int(48 * min(q, 1) + 6), "uv")
 top2 = save_light(P2, f"{out}/head2.webp", 92)
 hide("tongue")
+Lt = {nm: light(o, sz(size), int(sp * min(q, 1) + 6), "uv") for nm, o, size, sp in (("head", head_o, 1024, 64), ("neck", neck_o, 512, 32))}
+Lt["head"], Lt["neck"] = knit((Lt["head"], head_a), (Lt["neck"], neck_a))
 for nm, o, ar, size, sp in (("head", head_o, head_a, 1024, 64), ("neck", neck_o, neck_a, 512, 32)):
-    a = light(o, sz(size), int(sp * min(q, 1) + 6), "uv")
+    a = Lt[nm]
     P.mesh(nm, ar["v"], ar["n"], ar["idx"], ar["uv"], ar["uv"], [dict(mat=nm, start=0, count=int(ar["idx"].size))], None, kind="skin", sheet=nm, top=save_light(a, f"{out}/{nm}.webp", 92))
     say("lit", nm)
 light_map(teeth, .01)

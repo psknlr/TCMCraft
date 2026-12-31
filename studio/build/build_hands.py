@@ -10,7 +10,7 @@ q = float(sys.argv[2]) if len(sys.argv) > 2 else 1
 CACHE = os.environ.get("CACHE", "/tmp/cache")
 os.makedirs(CACHE, exist_ok=True)
 sz = lambda n: max(256, int(n * min(1, q)) // 64 * 64)
-p = Person("you")
+p = Person("you", "hand")
 o_ = rig()["order"]
 S = "R"
 S2 = sz(1536)
@@ -43,7 +43,7 @@ def hand(curls, thumb=(0, 0, 0), spread=0, wrist=0, dev=0):
 
 
 SHAPES = {
-    "feel": (dict(curls=[(18, 22, 12), (24, 26, 14), (22, 24, 12), (30, 30, 16)], thumb=(10, 8, 8), wrist=-12), ("tips", (2, 3, 4)), 52),
+    "feel": (dict(curls=[(34, 34, 18), (38, 38, 20), (36, 34, 18), (34, 30, 16)], thumb=(10, 8, 8), wrist=-12), ("row", (2, 3, 4)), 0),
     "touch": (dict(curls=[(22, 16, 8), (30, 24, 12), (52, 60, 30), (56, 62, 30)], thumb=(14, 16, 14), wrist=-10), ("tips", (2, 3)), 48),
     "hold": (dict(curls=[(40, 46, 22), (44, 48, 24), (56, 60, 34), (60, 62, 34)], thumb=(30, 18, 20), wrist=-8), ("pinch", (1, 2)), 40),
     "press": (dict(curls=[(18, 26, 16), (20, 28, 16), (22, 30, 16), (24, 32, 18)], thumb=(4, 6, 4), wrist=-28), ("tips", (1,)), 34),
@@ -78,6 +78,82 @@ def pinch(kw):
     return make(r.x)
 
 
+PLACES = (-.0142, 0., .0150)     # the three tips along the artery: as near the measured places (.0114, .0149) as tips this wide can lie
+
+
+def row(kw, slope=np.radians(52)):
+    """Set index, middle and ring down in one line, their pads level, each end joint standing at `slope` to the skin.
+    Returns the pose and the turn that brings the skin under them to z = 0."""
+    from scipy.optimize import minimize
+    W = rig()["W"]
+    E_ = np.eye(len(o_))
+    skin = {}
+    for f in (2, 3, 4):
+        w = W[:, o_.index(f"finger{f}-3.{S}")]
+        skin[f] = np.nonzero(w > .6)[0]
+    allk = np.concatenate([skin[f] for f in (2, 3, 4)])
+    cut = np.cumsum([0] + [len(skin[f]) for f in (2, 3, 4)])
+    x0 = np.array([*kw["curls"][0][:2], *kw["curls"][1][:2], *kw["curls"][2][:2], 0, 0, 0, 0, 0, 0], float)
+
+    def make(x):
+        k = dict(kw)
+        k["curls"] = [(x[0], x[1], x[1] * .55), (x[2], x[3], x[3] * .55), (x[4], x[5], x[5] * .55), kw["curls"][3]]
+        P, n = hand(**k)
+        for i, f in enumerate((2, 3, 4)):
+            b = f"finger{f}-1.{S}"
+            P.R[b] = rot(n, x[6 + i]) @ P.R[b]
+        return P, n
+
+    def frame(P, x):
+        M = P.mats()
+        J = lambda b, t=0: to_b((M[o_.index(b)] @ np.append(jo[b][t], 1))[:3][None])[0]
+        k2, k5, wr = J(f"finger2-1.{S}"), J(f"finger5-1.{S}"), J(f"wrist.{S}")
+        y = (k2 + k5) / 2 - wr
+        y /= np.linalg.norm(y)
+        z = np.cross(k2 - k5, y)
+        z /= np.linalg.norm(z)
+        tip = J(f"finger3-3.{S}", 1)
+        if (tip - wr) @ z > 0:                   # z leaves the back of the hand
+            z = -z
+        R = np.stack([np.cross(y, z), y, z])
+        t, r, w = np.radians(x[9] + 30), np.radians(x[10]), np.radians(x[11])
+        Rx = np.array([[1, 0, 0], [0, np.cos(t), np.sin(t)], [0, -np.sin(t), np.cos(t)]])
+        Ry = np.array([[np.cos(r), 0, np.sin(r)], [0, 1, 0], [-np.sin(r), 0, np.cos(r)]])
+        Rz = np.array([[np.cos(w), -np.sin(w), 0], [np.sin(w), np.cos(w), 0], [0, 0, 1]])
+        return Rz @ Ry @ Rx @ R, J
+
+    def touch(P, x):
+        R, J = frame(P, x)
+        v = to_b(P.apply(pts=p.dm[allk], W=W[allk])) @ R.T
+        c, st = [], []
+        for i, f in enumerate((2, 3, 4)):
+            q = v[cut[i]:cut[i + 1]]
+            low = q[:, 2] < q[:, 2].min() + .0010
+            c.append([*q[low][:, :2].mean(0), q[:, 2].min()])
+            d = R @ (J(f"finger{f}-3.{S}", 1) - J(f"finger{f}-3.{S}"))
+            st.append(np.arcsin(np.clip(-d[2] / np.linalg.norm(d), -1, 1)))
+        return np.array(c), np.array(st), R
+
+    def cost(x):
+        P, _ = make(x)
+        c, st, _ = touch(P, x)
+        e = (c - c[1]) * 1000 - np.array([[a * 1000, 0, 0] for a in PLACES])
+        return (e ** 2).sum() * 2.5 + 60 * ((st - slope) ** 2).sum() + .0015 * ((x[:6] - x0[:6]) ** 2).sum() + .006 * (x[6:9] ** 2).sum() + .004 * (x[9:] ** 2).sum() + sum(max(0, 8 - a) ** 2 for a in x[:6])
+    best = None
+    for lift in (0, 20):
+        x1 = x0.copy()
+        x1[9] = lift
+        for _ in range(3):
+            r = minimize(cost, x1, method="Powell", options=dict(maxiter=16, xtol=.05, ftol=1e-4))
+            x1 = r.x
+        if best is None or r.fun < best.fun:
+            best = r
+    P, _ = make(best.x)
+    c, st, R = touch(P, best.x)
+    print("three fingers mm", np.round((c - c[1]) * 1000, 1).tolist(), "slope", np.round(np.degrees(st)).tolist(), "cost", round(best.fun, 2), np.round(best.x).tolist())
+    return P, R, c[1] @ R
+
+
 reset()
 coat = material("coat", "cotton", (.86, .88, .90), sheen=.2)
 sm = skin_material("skin_you", b2)
@@ -87,7 +163,8 @@ only = [a[5:] for a in sys.argv if a.startswith('only=')]
 for name, (kw, (kind, fs), tilt) in SHAPES.items():
     if only and name not in only:
         continue
-    q_, _ = pinch(kw) if kind == "pinch" else hand(**kw)
+    laid = row(kw) if kind == "row" else None
+    q_ = laid[0] if laid else (pinch(kw) if kind == "pinch" else hand(**kw))[0]
     v = to_b(q_.apply())
     at = lambda b, t=False: to_b(q_.apply(pts=jo[b][1 if t else 0][None], W=np.eye(len(o_))[[o_.index(b)]]))[0]
     arm = p.ex[:, p.names.index("arm")]
@@ -104,7 +181,7 @@ for name, (kw, (kind, fs), tilt) in SHAPES.items():
     if (tipc - wr) @ pal < 0:                    # the palm is the side the fingers bend towards
         pal = -pal
     ends = [at(f"finger{i}-3.{S}", True) for i in fs]
-    if kind == "tips":
+    if kind in ("tips", "row"):
         c = np.mean(ends, 0)
         z = -pal
     elif kind == "pinch":
@@ -119,10 +196,22 @@ for name, (kw, (kind, fs), tilt) in SHAPES.items():
     R = np.stack([x, y, z])
     t = np.radians(tilt)
     R = np.array([[1, 0, 0], [0, np.cos(t), np.sin(t)], [0, -np.sin(t), np.cos(t)]]) @ R
+    if laid:
+        R, c = laid[1], laid[2]
     V, N = (m["v"] - c) @ R.T, n @ R.T
-    if kind in ("tips", "ulnar"):                # the lowest flesh touches nought
+    if kind in ("tips", "ulnar", "row"):         # the lowest flesh touches nought
         near = np.linalg.norm(V[:, :2], axis=1) < .028
         V[:, 2] -= np.percentile(V[near][:, 2], .4)
+    if laid:                                     # the finer mesh rounds the pads: centre the three on their measured places
+        off = np.zeros(3)
+        for x0, want in ((PLACES[0], -.0114), (0, 0), (PLACES[2], .0149)):
+            k_ = np.nonzero((np.abs(V[:, 0] - x0) < .006) & (np.abs(V[:, 1]) < .012))[0]
+            pad = V[k_[V[k_, 2] < V[k_, 2].min() + .001]].mean(0)
+            print("pad mm", np.round(pad * 1000, 1).tolist())
+            off += (pad - [want, 0, 0]) / 3
+        off[2] = 0
+        V -= off
+        c = c + off @ R                          # the sleeve goes with it
     else:
         E = (np.array(ends) - c) @ R.T
         print(name, "pinch gap mm", round(float(np.linalg.norm(E[0] - E[1]) * 1000), 1))

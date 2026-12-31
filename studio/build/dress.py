@@ -183,6 +183,132 @@ def hems(v, f, reach=.028, wide=.018, th=.0013, skip=()):
     return v, bands
 
 
+def contour(v, f, d, ok=None):
+    """Where a field over the garment's corners is nought: its lines, longest first, each an ordered run of points."""
+    t = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])
+    if ok is not None:
+        t = t[ok[t].all(1)]
+    t = t[(d[t].min(1) < 0) & (d[t].max(1) >= 0)]
+    P, link = {}, {}
+    for a, b, c in t:
+        ends = []
+        for i, j in ((a, b), (b, c), (c, a)):
+            if (d[i] < 0) != (d[j] < 0):
+                k = (min(i, j), max(i, j))
+                w = d[k[0]] / (d[k[0]] - d[k[1]])
+                P[k] = v[k[0]] * (1 - w) + v[k[1]] * w
+                ends.append(k)
+        if len(ends) == 2:
+            link.setdefault(ends[0], []).append(ends[1])
+            link.setdefault(ends[1], []).append(ends[0])
+    seen, out = set(), []
+    for s0 in sorted(link, key=lambda k: len(link[k])):     # open ends first
+        if s0 in seen:
+            continue
+        run, c = [s0], s0
+        seen.add(s0)
+        while True:
+            q = [x for x in link[c] if x not in seen]
+            if not q:
+                break
+            c = q[0]
+            seen.add(c)
+            run.append(c)
+        out.append(np.array([P[k] for k in run]))
+    return sorted(out, key=lambda c: -np.linalg.norm(np.diff(c, axis=0), axis=1).sum())
+
+
+def even(c, step=.004, soft=10, closed=False):
+    """A run of points at an even step, eased."""
+    if closed:
+        c = np.concatenate([c, c[:1]])
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
+    t = np.linspace(0, s[-1], max(4, int(s[-1] / step)))
+    c = np.stack([np.interp(t, s, c[:, k]) for k in range(3)], 1)
+    for _ in range(soft):
+        c[1:-1] = (c[:-2] + 2 * c[1:-1] + c[2:]) / 4
+    return c
+
+
+def seam(c, v, f, wide=.0062, high=.0010, base=.0009, flip=False):
+    """Two panels joined: the allowance pressed to one side under the cloth lifts it in a low step. Returns the strip and
+    the line its top-stitching follows, with the cloth's normal there."""
+    n = normals(v, np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]]))
+    c = even(c)
+    d, i = cKDTree(v).query(c, k=6)
+    w = 1 / (d + 1e-4)
+    nn = (n[i] * w[..., None]).sum(1)
+    for _ in range(6):
+        nn[1:-1] = (nn[:-2] + 2 * nn[1:-1] + nn[2:]) / 4
+    nn /= np.linalg.norm(nn, axis=1, keepdims=True)
+    tg = np.gradient(c, axis=0)
+    tg /= np.linalg.norm(tg, axis=1, keepdims=True)
+    b = np.cross(nn, tg) * (-1 if flip else 1)
+    prof = [(0.0006, -.0009), (0.0, high * .8), (-.0006, high), (-wide * .5, high * .75), (-wide, high * .15), (-wide - .0012, -.0006)]
+    V = np.concatenate([c + b * x + nn * (base + y) for x, y in prof])
+    m = len(c)
+    F = np.array([[r * m + a, r * m + a + 1, (r + 1) * m + a + 1, (r + 1) * m + a] for r in range(len(prof) - 1) for a in range(m - 1)])
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 0]])
+    if (fn * nn[F[:, 0] % m]).sum() < 0:
+        F = F[:, ::-1]
+    return (V, F), (c - b * wide * .55 + nn * (base + high * .72), nn)
+
+
+def stitches(c, n, pitch=.0028, long=.0020, th=.00032):
+    """A row of machine stitches lying along a line: (verts, normals, tris)."""
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
+    t = np.arange(pitch * .5, s[-1] - pitch * .5, pitch)
+    at = lambda q, a: np.stack([np.interp(q, s, a[:, k]) for k in range(3)], 1)
+    A, B, N = at(t - long / 2, c), at(t + long / 2, c), at(t, n)
+    N /= np.linalg.norm(N, axis=1, keepdims=True)
+    M = (A + B) / 2 + N * th * .9
+    X = np.cross(N, B - A)
+    X /= np.linalg.norm(X, axis=1, keepdims=True)
+    V, NN, T = [], [], []
+    for P, k in ((A - N * th * .4, 0.7), (M, 1.0), (B - N * th * .4, 0.7)):
+        for a in (-1.0, 0.0, 1.0):
+            V.append(P + X * a * th * k + N * th * k * (1 - abs(a)))
+            NN.append(X * a * .8 + N * (1 - .4 * abs(a)))
+    m = len(t)
+    for r in range(2):
+        for a in range(2):
+            i, j, k, l = (q * m for q in (r * 3 + a, r * 3 + a + 1, (r + 1) * 3 + a + 1, (r + 1) * 3 + a))
+            T += [np.stack([np.full(m, i), np.full(m, j), np.full(m, k)], 1) + np.arange(m)[:, None], np.stack([np.full(m, i), np.full(m, k), np.full(m, l)], 1) + np.arange(m)[:, None]]
+    V, NN, T = np.concatenate(V), np.concatenate(NN), np.concatenate(T)
+    fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    if (fn * NN[T[:, 0]]).sum() < 0:
+        T = T[:, ::-1]
+    return V, NN / np.linalg.norm(NN, axis=1, keepdims=True), T
+
+
+def sewn(O, s, f, rest):
+    """The shirt's own seams, from where its panels meet on the resting body: round each armhole, over each shoulder and
+    down each side. Returns the strips and the stitched lines."""
+    J = O.J
+    sh = J["upperarm01.L"][0]
+    el = J["lowerarm01.L"][0]
+    bands, rows = [], []
+    ax = np.abs(rest[:, 0])
+    down = np.clip((sh[2] - rest[:, 2]) / .12, -.6, 1.2)
+    hole = ax - (sh[0] * 1.02 - .016 * down)             # from the point of the shoulder in to the armpit
+    near = (rest[:, 2] > sh[2] - .17)
+    for sg in (1, -1):
+        side = rest[:, 0] * sg > .02
+        q = contour(s, f, hole, near & side)
+        if q:
+            c = q[0]
+            b, r = seam(np.concatenate([c, c[:1]]) if np.linalg.norm(c[0] - c[-1]) < .03 else c, s, f, flip=False)
+            bands.append(b), rows.append(r)
+        mid = rest[:, 1] - (sh[1] + .004)
+        for q in contour(s, f, mid, side & (hole < .004))[:2]:
+            if len(q) > 12:
+                b, r = seam(q, s, f, wide=.0050, high=.0007)
+                bands.append(b)
+                if q[:, 2].mean() > s[:, 2].max() - .16:
+                    rows.append(r)
+    return bands, rows
+
+
 def cloth_uv(v, f, size):
     """Lay the weave over a garment: angle round it and height, in metres."""
     c = v.mean(0)
@@ -283,11 +409,11 @@ def bridge(v, k=.9):
     return out
 
 
-def shirt(O, sleeve=.64, gap=.013, hem=.02, frames=34, neck_out=.012, shrink=-.05):
+def shirt(O, sleeve=.58, gap=.010, hem=.02, frames=40, neck_out=.012, shrink=-.025):
     J, r, sl, arm, hip, neck = regions(O)
     nz = neck[2] + neck_out + (r[:, 1] - neck[1]) * .55
     k = ((~arm & (r[:, 2] > hip + hem) & (r[:, 2] < np.where(np.abs(r[:, 0]) < .09, nz, 9))) | (arm & (sl < sleeve))) & (O.part == 1)
-    v, f, _, _ = O.piece(k, gap, 60, .008)
+    v, f, _, used = O.piece(k, gap, 50, .005)
     v = bridge(v)
     lp = loops(f)
     top = max(lp, key=lambda l: v[l][:, 2].mean())
@@ -295,8 +421,8 @@ def shirt(O, sleeve=.64, gap=.013, hem=.02, frames=34, neck_out=.012, shrink=-.0
     for l in lp:                    # the stitched end of a sleeve holds its round
         if l is not top and np.abs(v[l][:, 0]).min() > .05:
             pin = np.maximum(pin, np.clip(1.4 - cKDTree(v[l]).query(v)[0] / .02, 0, 1))
-    s = bridge(fall("shirt", v, f, O.v, O.f, frames, pin, shrink), .85)
-    return s, f, s[top]
+    s = bridge(fall("shirt", v, f, O.v, O.f, frames, pin, shrink, bend=.35), .85)
+    return s, f, s[top], O.rest[used]
 
 
 def trousers(O, waist=.075, gap=.009, frames=26, ankle=.02):

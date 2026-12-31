@@ -3,16 +3,18 @@ export const VERT = `
 layout(location=0) in vec4 aPos; layout(location=1) in vec4 aNor; layout(location=2) in vec2 aUv; layout(location=3) in vec2 aLm;
 layout(location=4) in vec4 aM0; layout(location=5) in vec4 aM1; layout(location=6) in vec4 aM2; layout(location=7) in vec4 aVl;
 uniform mat4 uVP, uModel, uShadowVP; uniform vec3 uLo, uExt; uniform vec4 uMorph; // weights x scale: breath, blink, speak
-uniform vec4 uPress; uniform vec4 uPressN; // a hand pressing: centre and radius, direction and depth
+uniform vec4 uPress; uniform vec4 uPressN; uniform vec3 uPressA; // half the line that several fingertips press along
+// a hand pressing: centre and radius, direction and depth
 out vec3 vW, vN; out vec2 vUv, vLm; out vec4 vS; out float vDent; out vec3 vLit;
 void main() {
   vLit = aVl.rgb; vec3 p = uLo + aPos.xyz * uExt;
   p += aM0.xyz * uMorph.x + aM1.xyz * uMorph.y + aM2.xyz * uMorph.z;
   vec3 n = aNor.xyz;
 #ifdef SKIN
-  float dd = length(p - uPress.xyz) / max(uPress.w, 1e-4), g = exp(-dd * dd * 1.8);
+  vec3 pq = p - uPress.xyz; pq -= uPressA * clamp(dot(pq, uPressA) / max(dot(uPressA, uPressA), 1e-9), -1.0, 1.0);
+  float dd = length(pq) / max(uPress.w, 1e-4), g = exp(-dd * dd * 1.8);
   p += uPressN.xyz * uPressN.w * g;
-  n = normalize(n + (p - uPress.xyz) / max(uPress.w, 1e-4) * uPressN.w / max(uPress.w, 1e-4) * 3.0 * g * -1.0 * step(1e-5, uPressN.w));
+  n = normalize(n + pq / max(uPress.w, 1e-4) * uPressN.w / max(uPress.w, 1e-4) * 3.0 * g * -1.0 * step(1e-5, uPressN.w));
   vDent = g * step(1e-5, uPressN.w);
 #else
   vDent = 0.0;
@@ -97,7 +99,15 @@ void main() {
   vec3 sky = skyLight(g), irr; float occ = 1.0;
   if (uHasLm > 2.5) { irr = vLit * vLit * uTop; occ = clamp(pow(lum(irr) / lum(sky), 0.8), 0.0, 1.0); irr *= clamp(skyLight(n) / sky, 0.45, 1.7); } // light kept at the corners
   else if (uHasLm > 1.5) { occ = vLm.x * vLm.x; irr = skyLight(n) * mix(vec3(vLm.x * vLm.x), vec3(1.0), alb * 0.55 * (1.0 - vLm.x)); } // a hand: how open each place is, kept with it
-  else if (uHasLm > 0.5) { irr = texture(uLight, vLm).rgb; irr = irr * irr * uTop; occ = clamp(pow(lum(irr) / lum(sky), 0.8), 0.0, 1.0); irr *= clamp(skyLight(n) / sky, 0.45, 1.7); }
+  else if (uHasLm > 0.5) { irr = texture(uLight, vLm).rgb; irr = irr * irr * uTop; occ = clamp(pow(lum(irr) / lum(sky), 0.8), 0.0, 1.0);
+#ifdef SKIN
+    // light that has wandered under the skin has forgotten the fine relief: red most, blue least
+    vec3 kr = clamp(skyLight(normalize(mix(g, n, 0.55))) / sky, 0.4, 1.8), kb = clamp(skyLight(normalize(g + (n - g) * 1.7)) / sky, 0.35, 1.9);
+    irr *= vec3(kr.r, mix(kr.g, kb.g, 0.75), kb.b);
+#else
+    irr *= clamp(skyLight(n) / sky, 0.45, 1.7);
+#endif
+  }
   else irr = skyLight(n);
   float sh = shade(); irr *= mix(0.42, 1.0, sh); occ *= mix(0.5, 1.0, sh);
   float lampOn = uLamp.w; vec3 lampS = vec3(0.0);
@@ -107,7 +117,7 @@ void main() {
   vec3 f0 = mix(vec3(0.04), alb, metal), c;
   vec2 ab = dfg(rough, nv);
 #ifdef SKIN
-  vec3 s = reflectLight(vW, n, v, rough, 0.0) * (0.028 * ab.x + ab.y) * 1.05 + reflectLight(vW, normalize(mix(n, g, 0.5)), v, min(1.0, rough * 1.55), 0.0) * (0.028 * ab.x + ab.y) * 0.60;
+  vec3 s = reflectLight(vW, n, v, rough, 0.0) * (0.030 * ab.x + ab.y) * 1.35 + reflectLight(vW, normalize(mix(n, g, 0.5)), v, min(1.0, rough * 1.55), 0.0) * (0.030 * ab.x + ab.y) * 0.60;
   c = alb * irr + s * occ + lampS * 0.03;
   if (uSee < 0.0) { oC = vec4(vec3(0.115, 0.040, 0.034) * (0.35 + 0.65 * nv) * mix(0.5, 1.0, occ), 1.0); return; } // the far wall of the body, from within
   if (uSee > 0.0) { float w = uSee * smoothstep(0.02, 0.35, nv); c = mix(c, c * 0.5, w); oC = vec4(c, 1.0 - 0.80 * w); return; }
@@ -137,7 +147,7 @@ void main() {
   vec3 iris = uIris * (0.55 + 0.9 * fib) * mix(1.35, 0.75, smoothstep(0.35, 0.95, r)); iris = mix(iris, uIris * vec3(1.7, 1.3, 0.9), 0.35 * smoothstep(0.55, 0.40, r) * fib);
   iris *= 1.0 - 0.85 * smoothstep(0.80, 1.02, r); iris = mix(vec3(0.0025), iris, smoothstep(uPupil - 0.02, uPupil + 0.03, r));
   float ve = smoothstep(0.62, 0.80, vnoise(vec3(l.xy * 9.0, 3.0) + vnoise(l * 30.0) * 0.8)) * smoothstep(0.42, 0.9, ang);
-  vec3 scl = vec3(0.66, 0.60, 0.555) * (1.0 - 0.10 * smoothstep(0.4, 1.0, ang)); scl = mix(scl, vec3(0.60, 0.22, 0.17), ve * 0.30 + 0.16 * smoothstep(0.55, 1.05, abs(l.x)));
+  vec3 scl = vec3(0.56, 0.505, 0.47) * (1.0 - 0.10 * smoothstep(0.4, 1.0, ang)); scl = mix(scl, vec3(0.60, 0.22, 0.17), ve * 0.30 + 0.16 * smoothstep(0.55, 1.05, abs(l.x)));
   // lids and lashes keep light off the upper part and the corners
   float up = dot(g, uUp), occ = (0.34 + 0.66 * smoothstep(0.42, -0.02, up)) * (0.45 + 0.55 * smoothstep(0.92, 0.35, abs(l.x)));
   vec3 n = normalize(mix(g, normalize(g + (g - z) * 0.55), inside));
@@ -176,13 +186,14 @@ export const HAIR_F = LIGHT + `
 in vec3 vW, vT; in vec3 vL; in float vA, vR, vSide, vAl; out vec4 oC; uniform vec3 uCol; uniform float uGrey;
 void main() {
   vec3 v = normalize(uEye - vW), t = normalize(vT); float r2 = fract(vR * 57.31);
-  vec3 col = vR < uGrey ? vec3(0.13, 0.125, 0.118) * (0.6 + 0.6 * r2) : uCol * (0.7 + 0.7 * r2) * mix(vec3(1.0), vec3(1.5, 1.05, 0.8), r2);
+  vec3 col = vR < uGrey ? vec3(0.13, 0.125, 0.118) * (0.6 + 0.6 * r2) : uCol * (0.7 + 0.7 * r2) * mix(vec3(1.0), vec3(1.22, 1.02, 0.88), r2);
   // the strand mirrors a cone of the room: along its lit side and a shifted, coloured second one
   vec3 nb = normalize(v - t * dot(v, t)), side = normalize(cross(t, nb)); vec3 n = normalize(nb + side * vSide * 0.7);
   vec3 n1 = normalize(n - t * 0.06), n2 = normalize(n + t * 0.13);
   float ao = mix(0.40, 1.0, smoothstep(0.0, 0.55, vA));
   vec3 d = col * vL * 1.25 * ao;
-  vec3 s1 = reflectLight(vW, n1, v, 0.42, 0.0) * 0.026, s2 = reflectLight(vW, n2, v, 0.62, 0.0) * 0.20 * sqrt(col + 0.002);
+  vec3 s1 = reflectLight(vW, n1, v, 0.42, 0.0) * 0.026, s2 = reflectLight(vW, n2, v, 0.62, 0.0) * 0.13 * sqrt(col + 0.002);
+  float dark = clamp(uCol.g * 110.0, 0.2, 1.0); s1 *= dark; s2 *= dark; // lashes are too fine and too few to shine
   float fr = 1.0 + 3.0 * pow(1.0 - abs(dot(n, v)), 4.0);
   vec3 c = d + (s1 * fr + s2) * ao * clamp(lum(vL) / max(lum(skyLight(nb)), 0.01), 0.15, 1.3);
   float e = 1.0 - smoothstep(0.75, 1.0, vA) * 0.65;

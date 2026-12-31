@@ -39,10 +39,20 @@ O.rest, O.arm = mm["extra"][:, :3], mm["extra"][:, 3 + p.names.index("arm")]
 O.n = normals(O.v, tris(O.f, O.uv)[0])
 O.J = {k: (to_b(a), to_b(b)) for k, (a, b) in p.jo.items()}
 if not os.path.exists(c1):
-    s, f, nk = shirt(O, frames=34)
+    if p.o["sex"] == "female":       # a lined front hides what the body model has under it
+        w_ = smooth(.20, .15, np.abs(O.rest[:, 0])) * smooth(O.J["neck01"][0][2] - .06, O.J["neck01"][0][2] - .11, O.rest[:, 2]) * smooth(O.J["upperleg01.L"][0][2] - .02, O.J["upperleg01.L"][0][2] + .04, O.rest[:, 2]) * (O.arm < .2)
+        b_ = O.v.copy()
+        for _ in range(3):
+            b_ = b_ * (1 - w_[:, None]) + soften(b_, O.f, 14) * w_[:, None]
+        O.v = b_
+        O.n = normals(O.v, tris(O.f, O.uv)[0])
+    s, f, nk, rs = shirt(O, frames=40, sleeve=.60 if p.o["sex"] == "male" else .50)
     cv, cf = collar(O, nk)
     t, tf = trousers(O, frames=18)
-    np.savez(c1, s=s, f=f, cv=cv, cf=cf, t=t, tf=tf)
+    if p.o["sex"] == "female":
+        w_ = smooth(.19, .15, np.abs(rs[:, 0])) * smooth(O.J["neck01"][0][2] - .07, O.J["neck01"][0][2] - .12, rs[:, 2]) * (rs[:, 1] < O.J["upperarm01.L"][0][1]) * smooth(rs[:, 2].min() + .02, rs[:, 2].min() + .05, rs[:, 2])
+        s = s * (1 - w_[:, None]) + soften(bridge(soften(s, f, 26), .9), f, 40) * w_[:, None]
+    np.savez(c1, s=s, f=f, rs=rs, cv=cv, cf=cf, t=t, tf=tf)
 Z = np.load(c1)
 say("dressed")
 G, k = consult(dict(wrist=WRIST, belly=-.16, seat=.45))
@@ -60,6 +70,35 @@ pv, pf, bts = placket(Z["s"], float(Z["cv"][:, 2].min()) + .030)
 for bv, bf in bands:
     garments.append(K.raw("hem", bv, bf, cloth_uv(bv, bf, K.SIZE["polo"]), shirtm if not isinstance(shirtm, str) else tile("polo")))
 garments.append(K.raw("placket", pv, pf, cloth_uv(pv, pf, K.SIZE["polo"]), shirtm if not isinstance(shirtm, str) else tile("polo")))
+# seams and stitching
+strips, rows = sewn(O, sv, Z["f"], Z["rs"])
+for bv, bf in strips:
+    garments.append(K.raw("seam", bv, bf, cloth_uv(bv, bf, K.SIZE["polo"]), shirtm if not isinstance(shirtm, str) else tile("polo")))
+def edge_row(V, m, r, r2, up, closed):
+    """A stitched line on a strip made of rows of m points: between two of its rows, standing off along their normal."""
+    a, b = V[r * m:(r + 1) * m], V[r2 * m:(r2 + 1) * m]
+    c = a * .5 + b * .5
+    t_ = np.roll(c, -1, 0) - np.roll(c, 1, 0)
+    if not closed:
+        t_[0], t_[-1] = c[1] - c[0], c[-1] - c[-2]
+    n_ = np.cross(t_, b - a)
+    n_ /= np.linalg.norm(n_, axis=1, keepdims=True)
+    if (n_ * (up(c))).sum() < 0:
+        n_ = -n_
+    if closed:
+        c, n_ = np.concatenate([c, c[:1]]), np.concatenate([n_, n_[:1]])
+    return c + n_ * .0001, n_
+away = lambda c: c - c.mean(0)
+for bv, bf in bands:                 # hems: two rows
+    k_ = len(bv) // 6
+    rows += [edge_row(bv, k_, 3, 4, away, True)]
+cv_n = len(Z["cv"]) // 9
+rows += [edge_row(Z["cv"] + 0, cv_n, 7, 8, lambda c: c - np.array([0, c[:, 1].mean() + .03, c[:, 2].mean() - .05]), False)]
+rows[-1] = (rows[-1][0] * 1 + rows[-1][1] * .0033, rows[-1][1])
+for k_ in (1, 3):                    # down both edges of the button strip
+    pl = pv[k_::5] * .8 + pv[2::5] * .2
+    rows.append((pl + [0, -.0003, 0], np.tile([0, -1.0, 0], (len(pl), 1))))
+threads = [stitches(even(c_, .003, 0), np.stack([np.interp(np.linspace(0, 1, len(even(c_, .003, 0))), np.linspace(0, 1, len(n_)), n_[:, k]) for k in range(3)], 1)) for c_, n_ in rows if len(c_) > 3]
 btn = material("button", col=(.62, .66, .70), rough=.22, coat=.4)
 garments += [lathe([(0, .0002), (.0030, .0004), (.0042, .0012), (.0050, .0014), (.0054, .0006), (.0052, 0), (0, 0)], btn, b_, 24, rot=(90, 0, 0)) for b_ in bts]
 cloth = join(garments, "cloth")
@@ -121,11 +160,24 @@ if "room" in sys.argv:
     sys.exit()
 light_map(cloth, .006, 80)
 a = light(cloth, sz(1024), int(48 * min(q, 1) + 4), margin=4)
-P.add(cloth, None, vl=at_corners(cloth, a), kind="cloth")
-mv = P.meshes[-1]
+cl0 = at_corners(cloth, a)
+P.add(cloth, None, vl=cl0, kind="cloth")
+co0 = np.zeros(len(cloth.data.vertices) * 3, np.float32)
+cloth.data.vertices.foreach_get("co", co0)
+tv, tn, tt, b0 = [], [], [], 0
+for v_, n_, t_ in threads:
+    tv.append(v_), tn.append(n_), tt.append(t_ + b0)
+    b0 += len(v_)
+tv, tn, tt = np.concatenate(tv), np.concatenate(tn), np.concatenate(tt)
+d_, i_ = cKDTree(co0.reshape(-1, 3)).query(tv, k=3)
+P.mats["thread"] = dict(tint=THREAD[who], rough=.55, sheen=.2)
+P.mesh("thread", tv, tn, tt.reshape(-1), None, None, [dict(mat="thread", start=0, count=int(tt.size))], vl=cl0[i_].mean(1) * 1.05, kind="cloth")
+say("stitches", len(tt))
 say("lit clothes")
+Lt = {nm: light(o, sz(size), int(sp * min(q, 1) + 6), "uv") for nm, o, size, sp in (("head", head_o, 1024, 72), ("body", body_o, 1024, 56))}
+Lt["head"], Lt["body"] = knit((Lt["head"], head_a), (Lt["body"], body_a))
 for nm, o, ar, size, sp in (("head", head_o, head_a, 1024, 72), ("body", body_o, body_a, 1024, 56)):
-    a = light(o, sz(size), int(sp * min(q, 1) + 6), "uv")
+    a = Lt[nm]
     P.mesh(nm, ar["v"], ar["n"], ar["idx"], ar["uv"], ar["uv"], [dict(mat=nm, start=0, count=int(ar["idx"].size))], ar["d"], kind="skin", sheet=nm, top=save_light(a, f"{out}/{nm}.webp", 92))
     say("lit", nm)
 P.mesh("mouth", mouth_a["v"], mouth_a["n"], mouth_a["idx"], mouth_a["uv"], None, None, mouth_a["d"], kind="mouth")

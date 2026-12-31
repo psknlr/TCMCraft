@@ -27,8 +27,22 @@ def pieces(uf, n):
     return np.array([kind[k] for k in np.bincount(l)[l]])
 
 
-def charts(v):
+def squeeze(w, at=.80, to=.22):
+    """Give the neck most of a trunk that a shirt covers."""
+    return np.where(w < at, w / at * to, to + (w - at) / (1 - at) * (1 - to))
+
+
+# Where each piece lies on the body's sheet: the room goes to the skin that shows. `turned` boxes run the limb across.
+LAYOUT = {
+    "whole": dict(trunk=(0.0, 0.40, 1.0, 1.0), arms=((0.0, 0.2, 0.25, 0.4), (0.25, 0.2, 0.5, 0.4)), legs=((0.5, 0.0, 0.75, 0.4), (0.75, 0.0, 1.0, 0.4)), hands=((0.03, 0.005, .19), (0.28, 0.005, .19))),
+    "seated": dict(trunk=(0.0, 0.79, 0.86, 1.0), neck=True, turned=True, arms=((0.0, 0.51, 0.5, 0.78), (0.5, 0.51, 1.0, 0.78)), legs=((0.87, 0.80, 0.93, 1.0), (0.94, 0.80, 1.0, 1.0)), hands=((0.01, 0.01, .485), (0.505, 0.01, .485))),
+    "hand": dict(trunk=(0.78, 0.40, 0.99, 0.55), turned=True, arms=((0.78, 0.60, 0.99, 0.70), (0.0, 0.76, 1.0, 1.0)), legs=((0.78, 0.22, 0.88, 0.38), (0.89, 0.22, 0.99, 0.38)), hands=((0.78, 0.01, .18), (0.005, 0.005, .74))),
+}
+
+
+def charts(v, layout="whole"):
     """uv per face corner and part per face: 0 head (its own map), 1 body, 2 hands, 3 feet, 4 mouth inside."""
+    lay = LAYOUT[layout]
     b = base()
     g = group_faces("body")
     f, uf, vt = b["f"][g], b["fuv"][g], b["vt"]
@@ -55,7 +69,7 @@ def charts(v):
     lim = np.stack([np.full(len(v), 0.5), aL, aR, lL, lR], 1)
     fl = lim[f].mean(1).argmax(1)
     bd = part == 1
-    def tube(m, pts, box):
+    def tube(m, pts, box, turned=False, neck=False):
         P = v[f[m]]
         pts = L(pts)
         best = np.full(P.shape[:2], 1e9)
@@ -85,20 +99,24 @@ def charts(v):
         u = (ang + np.pi) / (2 * np.pi)
         w = (s - lo) / (hi - lo)
         x0, y0, x1, y1 = box
+        if neck:
+            w = squeeze(w)
+        if turned:
+            u, w = w, 1 - u
         return np.stack([x0 + (0.03 + u * 0.94) * (x1 - x0), y0 + (0.01 + w * 0.98) * (y1 - y0)], -1)
     sp = [jo["spine05"][0] - [0, 1.2, 0], jo["neck01"][1]]
     sp = [[0, sp[0][1], 0.2], [0, sp[1][1] + 0.6, 0.1]]
-    out[bd & (fl == 0)] = tube(bd & (fl == 0), sp, (0.0, 0.40, 1.0, 1.0))
-    for k, s, box in ((1, "L", (0.0, 0.2, 0.25, 0.4)), (2, "R", (0.25, 0.2, 0.5, 0.4)), (3, "L", (0.5, 0.0, 0.75, 0.4)), (4, "R", (0.75, 0.0, 1.0, 0.4))):
+    out[bd & (fl == 0)] = tube(bd & (fl == 0), sp, lay["trunk"], neck=lay.get("neck", False))
+    for k, s, box in ((1, "L", lay["arms"][0]), (2, "R", lay["arms"][1]), (3, "L", lay["legs"][0]), (4, "R", lay["legs"][1])):
         m = bd & (fl == k)
         pts = [jo[f"upperarm01.{s}"][0], jo[f"lowerarm01.{s}"][0], jo[f"wrist.{s}"][0]] if k < 3 else [jo[f"upperleg01.{s}"][0], jo[f"lowerleg01.{s}"][0], jo[f"foot.{s}"][0]]
-        out[m] = tube(m, pts, box)
+        out[m] = tube(m, pts, box, k < 3 and lay.get("turned", False))
     hand = part == 2
     left = c[:, 0] > 0.5621
-    for s, ox in ((left, 0.0), (~left, 0.25)):
+    for s, (ox, oy, k) in ((left, lay["hands"][0]), (~left, lay["hands"][1])):
         m = hand & s
         lo = uv[m].reshape(-1, 2).min(0)
-        out[m] = (uv[m] - lo) / 0.194 * 0.19 + [ox + 0.03, 0.005]
+        out[m] = (uv[m] - lo) / 0.194 * k + [ox, oy]
     return f, out, part
 
 

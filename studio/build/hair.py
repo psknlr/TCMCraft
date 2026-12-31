@@ -29,7 +29,7 @@ class Scalp:
         a, h = np.array(ctrl, float).T
         return p[:, 2] - self.F.eye["L"][2] - np.interp(self.azimuth(p), a, h)
 
-    def roots(self, n, ctrl, seed, soft=0.004, extra=None):
+    def roots(self, n, ctrl, seed, soft=0.006, extra=None):
         t = self.tri
         up = self.v[t].mean(1)
         t = t[self.line(up, ctrl) > -0.012]
@@ -37,7 +37,7 @@ class Scalp:
         p, _, _, _ = scatter(self.v, t, n * 1.5 / a, seed)
         r = np.random.default_rng(seed)
         h = self.line(p, ctrl) + 0.0035 * fbm(p, 120, 3, seed)
-        keep = r.random(len(p)) < smooth(-soft, soft * 1.5, h)
+        keep = r.random(len(p)) < smooth(-soft, soft * 1.7, h) ** 1.4
         if extra is not None:
             keep &= r.random(len(p)) < extra(p)
         return p[keep][:n]
@@ -102,13 +102,13 @@ def tan_hair(sc, n=24000, seed=5, thin=0.0, long=0.036, recede=0.0):
     def flow(q):
         e = q - sc.c
         t = smooth(0.040, 0.080, e[:, 2])[:, None]
-        sgn = np.where(e[:, 0] > part, 1.0, -1.0)
+        sgn = np.tanh((e[:, 0] - part) / .007)
         over = np.stack([sgn * 1.0, -0.35 - 0.5 * smooth(0.0, -0.08, e[:, 1]), np.zeros(len(e))], 1)
         away = unit(q - crown) * [1, 1, 1]
         down = np.stack([np.zeros(len(e)), 0.45 * np.ones(len(e)), -np.ones(len(e))], 1)
         back = smooth(0.02, 0.07, e[:, 1])[:, None]
         return unit(over * t * (1 - back) + down * (1 - t) + away * 0.9 * back)
-    ln = (0.007 + (long - 0.007) * top) * (0.75 + 0.5 * r.random(len(p)))
+    ln = (0.007 + (long - 0.007) * top) * (0.75 + 0.5 * r.random(len(p))) * np.interp(sc.line(p, ctrl), [-.006, .014], [.40, 1])
     lift = 0.24 + 0.26 * top * r.random(len(p)) + 0.08 * r.random(len(p))
     S = sc.grow(p, flow, ln, 6, lift, seed, gravity=0.35, stiff=0.55, curl=0.07, cap=0.011)
     S = clump(S, 26, 0.5, seed)
@@ -125,9 +125,10 @@ def lim_hair(sc, n=20000, seed=9):
     def flow(q):
         d = tie - q
         e = q - sc.c
-        side = np.stack([np.where(e[:, 0] > 0.006, 1.0, -1.0), 0.6 * np.ones(len(q)), 0.1 * np.ones(len(q))], 1)
-        k = (smooth(0.055, 0.09, e[:, 2]) * smooth(0.035, 0.0, np.abs(e[:, 0])))[:, None]
-        return unit(unit(d) * (1 - 0.25 * k) + side * 0.18 * k)
+        d = unit(d)
+        k = smooth(0.055, 0.09, e[:, 2]) * smooth(0.030, 0.006, np.abs(e[:, 0]))      # over the crown each goes straight back
+        d[:, 0] *= 1 - k
+        return unit(d)
     dist = np.linalg.norm(p - tie, axis=1)
     ln = dist * 1.18 + 0.01
     S = sc.grow(p, flow, ln, K, 0.20 + 0.12 * r.random(len(p)), seed, stiff=0.35, curl=0.05, hug=0.0015, cap=0.008)
@@ -137,7 +138,7 @@ def lim_hair(sc, n=20000, seed=9):
     S = S + (end - S[:, -1])[:, None] * smooth(0.55, 1, t)
     face = (sc.line(S.reshape(-1, 3), ctrl) < -0.0005).reshape(S.shape[:2]) & (sc.azimuth(S.reshape(-1, 3)).reshape(S.shape[:2]) < 66)
     x0, xm = S[:, 0, 0], S[:, 1:5, 0]
-    over = ((np.sign(x0)[:, None] != np.sign(xm)) & (np.abs(xm) > .004)).any(1)       # none cross the middle of the head
+    over = ((np.sign(x0)[:, None] != np.sign(xm)) & (np.abs(xm) > .008)).any(1)       # none cross the middle of the head
     S = clump(S[~face[:, 1:].any(1) & ~over], 40, 0.18, seed)
     # the tail below the tie
     m = 4200
@@ -155,16 +156,16 @@ def brows(sc, F, seed, n=420, thick=1.0, arch=0.0):
     r = np.random.default_rng(seed)
     for sx in (-1, 1):
         e = F.eye["L" if sx > 0 else "R"]
-        t = r.random(n) ** 0.9
-        w = 0.0046 * thick * np.interp(t, [0, .2, .7, 1], [.8, 1, .75, .25])
+        t = r.beta(1.25, 1.15, n)
+        w = 0.0052 * thick * np.interp(t, [0, .2, .7, 1], [.7, 1, .72, .28]) * (1 + .25 * np.sin(t * 40 + sx))
         x = 0.0135 + t * 0.041
-        z = e[2] + 0.0195 + 0.0055 * np.sin(np.clip(t / 0.75, 0, 1.3) * 1.45) - 0.006 * np.maximum(t - 0.65, 0) / 0.35 + arch * t + (r.random(n) - 0.5) * 2 * w
+        z = e[2] + 0.0195 + 0.0055 * np.sin(np.clip(t / 0.75, 0, 1.3) * 1.45) - 0.006 * np.maximum(t - 0.65, 0) / 0.35 + arch * t + np.clip(r.normal(size=n) * .46, -1.25, 1.25) * w
         q = np.stack([sx * x, z], 1)
         d, i = F._k.query(q, k=4)
         ww = 1 / (d + 1e-5)
         y = (F._f[i, 1] * ww).sum(1) / ww.sum(1)
         p = np.stack([q[:, 0], y, q[:, 1]], 1)
-        up = np.interp(t, [0, .25, 1], [1.3, .5, -.1]) + (r.random(n) - .5) * .5
+        up = np.interp(t, [0, .25, 1], [1.7, .55, -.15]) - (q[:, 1] - z.mean()) * 90 * smooth(.15, .4, t) + (r.random(n) - .5) * .6
         def flow(q2, up=up):
             return np.stack([sx * np.ones(len(q2)), np.zeros(len(q2)), up], 1)
         out.append(sc.grow(p, flow, 0.0085 * (0.6 + 0.5 * r.random(n)) * np.interp(t, [0, .3, 1], [.8, 1, .75]), 5, 0.28 + 0.1 * r.random(n), seed, stiff=.6))

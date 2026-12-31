@@ -128,8 +128,10 @@ P = Pack(out)
 light_map(cloth, .006, 80)
 P.add(cloth, None, vl=at_corners(cloth, light(cloth, sz(640), int(40 * min(q, 1) + 4), margin=4)), kind="cloth")
 say("lit cloth")
+Lt = {n_: light(o, sz(size), int(sp * min(q, 1) + 6), "uv") for n_, o, size, sp in (("body", body_o, 1536, 64), ("head", head_o, 512, 48))}
+Lt["head"], Lt["body"] = knit((Lt["head"], head_a), (Lt["body"], body_a))
 for nm2, o, ar, size, sp in (("body", body_o, body_a, 1536, 64), ("head", head_o, head_a, 512, 48)):
-    a = light(o, sz(size), int(sp * min(q, 1) + 6), "uv")
+    a = Lt[nm2]
     P.mesh(nm2, ar["v"], ar["n"], ar["idx"], ar["uv"], ar["uv"], [dict(mat=nm2, start=0, count=int(ar["idx"].size))], ar["d"], kind="skin", sheet=nm2, top=save_light(a, f"{out}/{nm2}.webp", 92))
     say("lit", nm2)
 # hair: lit by a shell off the scalp

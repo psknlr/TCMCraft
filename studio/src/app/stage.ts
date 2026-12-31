@@ -49,7 +49,7 @@ export class Stage {
     return Promise.all(names.map((n) => { let p = this.scenes.get(n); if (!p) { p = new Scene().load(this.gl, this.lib, n, keep); this.scenes.set(n, p); p.catch(() => this.scenes.delete(n)); } return p; }));
   }
   show(scenes: Scene[], view: View, station: Station | null): void {
-    this.station?.end?.(); this.r.scenes = scenes; this.r.props = []; this.r.marks = []; this.r.press.depth = 0; this.r.lamp.power = 0; this.r.tongue = null; this.r.xray = 0; this.r.wb = [1, 1, 1]; this.r.exposure = 1; this.r.vignette = 0.3;
+    this.station?.end?.(); this.r.scenes = scenes; this.r.props = []; this.r.marks = []; this.r.press = { ...this.r.press, depth: 0, line: undefined }; this.r.lamp.power = 0; this.r.tongue = null; this.r.xray = 0; this.r.wb = [1, 1, 1]; this.r.exposure = 1; this.r.vignette = 0.3;
     this.r.person = { breath: 0, blink: 0, speak: 0, gaze: [0, -1, 0], pupil: 0.32, turn: identity() };
     this.go(view, true); this.station = station;
   }

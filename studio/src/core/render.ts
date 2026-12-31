@@ -24,7 +24,7 @@ export class Renderer {
   exposure = 1; wb: V3 = [1, 1, 1]; bloom = 0.05; vignette = 0.35; sharpen = 0.35;
   /** Coloured light swapped in for the room's own (the kiosk, the standard ring light). */
   envGain = 1;
-  press: { at: V3; radius: number; dir: V3; depth: number } = { at: [0, 0, 0], radius: 0.02, dir: [0, 0, -1], depth: 0 };
+  press: { at: V3; radius: number; dir: V3; depth: number; /** Half the line pressed along, when several fingers press. */ line?: V3 } = { at: [0, 0, 0], radius: 0.02, dir: [0, 0, -1], depth: 0 };
   marks: { at: V3; r: number; c: V3; a: number }[] = [];
   lamp: { at: V3; dir: V3; colour: V3; power: number } = { at: [0, 0, 2], dir: [0, 0, -1], colour: [1, 1, 1], power: 0 };
   shadow = { at: [0, 0, 0.8] as V3, from: [0.25, -0.1, 1] as V3, size: 0.6 };
@@ -190,7 +190,7 @@ export class Renderer {
     p = setup("skin");
     const mk = new Float32Array(64), mc = new Float32Array(64), n = Math.min(16, this.marks.length);
     this.marks.slice(0, 16).forEach((m, i) => { mk.set([...m.at, m.r], i * 4); mc.set([...m.c, m.a], i * 4); });
-    p.i("uMarkN", n).v4("uMarks[0]", mk).v4("uMarkC[0]", mc).f("uPress", ...this.press.at, this.press.radius).f("uPressN", ...this.press.dir, this.press.depth).m("uModel", ID).f("uSee", this.xray);
+    p.i("uMarkN", n).v4("uMarks[0]", mk).v4("uMarkC[0]", mc).f("uPress", ...this.press.at, this.press.radius).f("uPressN", ...this.press.dir, this.press.depth).f("uPressA", ...(this.press.line ?? [0, 0, 0])).m("uModel", ID).f("uSee", this.xray);
     const b2 = (p as unknown as { unit: number }).unit;
     // looked through, his far side closes the view behind the bones, then his near side lies over them like glass
     for (const see of this.xray > 0 ? [-1, this.xray] : [0]) for (const sc of this.scenes) for (const m of sc.meshes) {
@@ -205,7 +205,7 @@ export class Renderer {
       this.stats.draws++; this.stats.tris += m.count / 3;
     }
     if (this.xray > 0) { gl.disable(gl.BLEND); gl.cullFace(gl.BACK); gl.disable(gl.CULL_FACE); }
-    p.f("uSee", 0).i("uMarkN", 0).f("uPress", 0, 0, 0, 1).f("uPressN", 0, 0, -1, 0).f("uMorph", 0, 0, 0, 0).f("uGlow", 20);
+    p.f("uSee", 0).i("uMarkN", 0).f("uPress", 0, 0, 0, 1).f("uPressN", 0, 0, -1, 0).f("uPressA", 0, 0, 0).f("uMorph", 0, 0, 0, 0).f("uGlow", 20);
     for (const q of this.props) {
       if (q.hidden || !q.look.skin) continue;
       (p as unknown as { unit: number }).unit = b2;
@@ -285,8 +285,8 @@ export class Renderer {
   }
 }
 
-/** Eyes turn only so far in the head before it follows: the look eased to a limit, for someone who faces -y. */
-function glance(g: V3): V3 { const h = Math.hypot(g[0], g[1]), a = 0.30 * Math.tanh(Math.atan2(g[0], -g[1]) / 0.30), b = 0.09 * Math.tanh(Math.atan2(g[2], h) / 0.09); return [Math.sin(a) * Math.cos(b), -Math.cos(a) * Math.cos(b), Math.sin(b)]; }
+/** Eyes turn only so far in the head before it follows, and at rest the lower lid just meets the iris: the look eased to a limit, for someone who faces -y. */
+function glance(g: V3): V3 { const h = Math.hypot(g[0], g[1]), a = 0.30 * Math.tanh(Math.atan2(g[0], -g[1]) / 0.30), b = 0.05 * Math.tanh(Math.atan2(g[2], h) / 0.09) - 0.045; return [Math.sin(a) * Math.cos(b), -Math.cos(a) * Math.cos(b), Math.sin(b)]; }
 
 export function sphere(nu: number, nv: number): Shape {
   const pos: number[] = [], idx: number[] = [];

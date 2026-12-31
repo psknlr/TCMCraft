@@ -280,13 +280,13 @@ def consult(key):
     dy1 = min(wy + .16, key["belly"] - .05)
     win = (.55, 1.95, .95, 2.25)
     G = {}
-    G["room"] = shell(-2.0, 1.9, -2.2, 2.35, window=win, skip=("s",), dado=.93) + lamps([(-.7, .1), (.75, .1)], power=17)
+    G["room"] = shell(-2.0, 1.9, -2.2, 2.35, window=win, skip=("s",), dado=.93) + lamps([(-.7, .1), (.75, .1)], power=8.5)
     G["furniture"] = shelf_wall(-.55, 1.60, 2.33) + plant((-1.55, 2.0 - .02, 0)) + chart_scroll((-1.02, 2.335, 1.72)) + armchair(.03, key["seat"])
     D = desk(-.80, .80, dy1 - .72, dy1, z)
     G["desk"] = D + pillow((wx, wy + .005, z), rot=key.get("turn", 0)) + desk_things(-.80, .80, dy1 - .72, dy1, z) + tongue_station((-.55, dy1 - .24, z), 150)
     daylight(-2.0, win, 3.0, 210)
-    panel((-1.15, -1.75, 2.0), (0, -.1, 1.15), 1.1, .8, 14)
-    world((.62, .72, .85), .18)
+    panel((-1.55, -1.25, 1.75), (0, -.12, 1.15), .75, .6, 36)      # the key: from his right and a little above, so that a face has a lit side and a shaded one
+    world((.62, .72, .85), .13)
     return G, dict(desk=z, dy=dy1)
 
 

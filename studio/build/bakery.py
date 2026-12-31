@@ -58,6 +58,45 @@ def light(o, size, samples, uv="lm", margin=6):
     return denoise(c)
 
 
+def knit(a, b):
+    """Two pieces of one skin, lit apart: light that travels under the skin stops at each one's cut edge and leaves a
+    line there. Near the join, both take the light found a little way off on either side. a, b: (sheet, arrays)."""
+    from fields import raster, smooth
+    from scipy.spatial import cKDTree
+    va, vb = a[1]["v"], b[1]["v"]
+    d, _ = cKDTree(vb).query(va)
+    join_ = va[d < 2e-5]
+    if len(join_) < 4:
+        return a[0], b[0]
+    t = cKDTree(join_)
+    pool, todo = [], []
+    for img_, ar in (a, b):
+        tr = ar["idx"].reshape(-1, 3)
+        T, B = raster(ar["uv"][tr], img_.shape[0])
+        m = T >= 0
+        P = np.einsum("nk,nkc->nc", B[m], ar["v"][tr[T[m]]])
+        e = t.query(P, distance_upper_bound=.03)[0]
+        k = (e > .006) & (e < .013)
+        pool.append((P[k], img_[m][k]))
+        todo.append((m, P, e))
+    Q, C = np.concatenate([p for p, _ in pool]), np.concatenate([c for _, c in pool])
+    kt = cKDTree(Q)
+    out = []
+    for (img_, ar), (m, P, e) in zip((a, b), todo):
+        k = e < .0075
+        dd, i = kt.query(P[k], k=40)
+        w = np.exp(-(dd / np.maximum(dd[:, :1] + .003, .004)) ** 2)
+        c = (C[i] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
+        x = smooth(.0075, .0035, e[k])[:, None]
+        r = img_[m]
+        r[k] = r[k] * (1 - x) + c * x
+        o = img_.copy()
+        o[m] = r
+        from fields import bleed
+        out.append(bleed(np.where(m[..., None], o, 0).astype(np.float32), m, 8))
+    return out
+
+
 def at_corners(o, a, uv="lm", calm=3):
     """The baked light carried by the vertices instead of a sheet: read a little inside each corner of each face, shared
     where faces meet, then evened along the cloth. Folded cloth has no clean flat mapping, so this is what stays seamless."""

@@ -7,19 +7,30 @@ import { add, clamp, cross, dot, mad, mul, sub, unit, type V3 } from "../core/ma
 import { hold, type Touch, type View } from "./stage.ts";
 import type { Prop } from "../core/render.ts";
 
+/** How far in from the wrist's thumb side the artery runs, as a part of its width: 9 to 11 mm on these three wrists. In 19
+ * dissected hands its palmar branch left it 9.4 mm (SD 1.1) from the styloid (Kasikcioglu 2024, doi 10.1007/s00276-024-03554-z). */
+const INSET = 0.2;
 export class PulseWork extends Work {
   press = 0.35; across = 5; along = 6; beat!: Beat; taps: number[] = []; picked = new Map<string, string>(); private a!: V3; private r!: V3; private g!: V3; private hand!: Prop; private cuff!: Prop; private at0: V3 = [0, 0, 0]; private n0: V3 = [0, 0, 1];
   private readonly trace: number[][] = [[], [], []]; private fig: ReturnType<typeof drawing> | null = null; private said = false; now = 0;
   names(): string[] { return ["consult", `consult-${this.d.facts.who}`, "hands"]; }
   keep(): string[] { return ["body"]; }
-  view(): View { this.where(); return { at: mad(this.g, this.a, 0.01), yaw: 0.35, pitch: 0.72, dist: 0.42, fov: 30, aperture: 0.006, limits: { yaw: [-0.9, 1.1], pitch: [0.3, 1.3], dist: [0.2, 0.8] } }; }
+  view(): View { this.where(); return { at: mad(this.g, this.a, 0.01), yaw: 0.95, pitch: 0.78, dist: 0.38, fov: 30, aperture: 0.006, limits: { yaw: [-0.9, 1.7], pitch: [0.3, 1.3], dist: [0.2, 0.8] } }; }
   get exam() { return this.d.review ? this.d.facts.review.pulse : this.d.facts.first.pulse; }
-  /** The line of the artery: beside the wrist's thumb side, along the forearm. Guan lies level with the bony rise. */
+  /** The line of the artery, read from this wrist: guan lies level with the bony rise of the radius, 20 mm up from the
+   * wrist joint, and the artery runs a fifth of the wrist's width in from its thumb side (see INSET). */
   private where(): void {
-    const m = this.meta("marks"), w = m["wrist.R"] as V3; this.a = unit(sub(m["lowerarm01.R"] as V3, w));
+    const m = this.meta("marks"), w = m["wrist.R"] as V3, body = this.mesh("body"), v = body.verts!; this.a = unit(sub(m["lowerarm01.R"] as V3, w));
     const k = sub(m["finger2-1.R"] as V3, m["finger5-1.R"] as V3); this.r = unit(sub(k, mul(this.a, dot(k, this.a)))); const up = cross(this.a, this.r), z: V3 = up[2] < 0 ? mul(up, -1) : up;
-    const from = add(add(add(w, mul(this.a, 0.020)), mul(this.r, 0.013)), mul(z, 0.08)), q = hit(this.mesh("body"), from, mul(z, -1), 0.2); this.g = q ? q.p : add(w, mul(z, 0.02)); this.n0 = q ? q.n : z;
+    const at = (s: number): { p: V3; n: V3; inset: number; width: number } => { let lo = 1, hi = -1;
+      for (let i = 0; i < v.length; i += 3) { const q: V3 = [v[i] - w[0], v[i + 1] - w[1], v[i + 2] - w[2]]; if (Math.abs(dot(q, this.a) - s) > 0.003 || dot(q, q) > 0.01) continue; const x = dot(q, this.r); lo = Math.min(lo, x); hi = Math.max(hi, x); }
+      const x = hi - (hi - lo) * INSET, q = hit(body, add(add(add(w, mul(this.a, s)), mul(this.r, x)), mul(z, 0.08)), mul(z, -1), 0.2);
+      return { p: q ? q.p : add(add(w, mul(this.a, s)), mul(z, 0.02)), n: q ? q.n : z, inset: hi - x, width: hi - lo }; };
+    const cun = at(0.020 - 0.0114), guan = at(0.020), chi = at(0.020 + 0.0149); this.g = guan.p; this.where3 = [cun, guan, chi]; const l = unit(sub(chi.p, cun.p)); this.a = l;
+    const n = unit(add(add(cun.n, guan.n), chi.n)); this.n0 = unit(sub(n, mul(l, dot(n, l)))); const r = cross(this.n0, l); this.r = dot(r, this.r) < 0 ? mul(r, -1) : r;
   }
+  /** Cun, guan and chi on the skin, and how far each is from the thumb side: for the picture and the tests. */
+  where3: { p: V3; n: V3; inset: number; width: number }[] = [];
   begin(): void {
     this.where(); this.beat = beatOf(this.exam?.finding.zh ?? ""); const H = this.scenes.at(-1)!, m = H.meshes.find((x) => x.name === "feel")!, c = H.meshes.find((x) => x.name === "feel-sleeve")!;
     this.hand = this.s.prop(this.s.meshGeo(m), { skin: `hands/${H.meta.skin.hand}` }); this.cuff = this.s.prop(this.s.meshGeo(c), { tile: "cotton", tint: [0.86, 0.88, 0.9], sheen: 0.2 }); for (const x of H.meshes) x.hidden = true;
@@ -32,7 +43,7 @@ export class PulseWork extends Work {
     b.forEach((x, i) => { const q = this.trace[i]; q.push(x); if (q.length > 240) q.shift(); });
     const c = this.spot(0), z = this.n0, q = hit(this.mesh("body"), mad(c, z, 0.06), mul(z, -1), 0.15); if (q) { this.at0 = q.p; }
     const deep = this.press * 0.0048 - 0.0004, throb = (b[0] + b[1] + b[2]) * 0.00022, m = hold(this.at0, z, mul(this.r, -1), true, -deep + throb); this.hand.model = m; this.cuff.model = m;
-    const p = this.s.r.press; p.at = this.at0; p.radius = 0.013; p.dir = mul(z, -1); p.depth = Math.max(0, deep - throb);
+    const p = this.s.r.press; p.at = this.at0; p.radius = 0.010; p.line = mul(this.a, 0.0155); p.dir = mul(z, -1); p.depth = Math.max(0, deep - throb);
     this.s.r.person.gaze = [0.1, -1, -0.15]; void dt;
     if (!this.said && b[0] + b[1] + b[2] > 0.45) { this.said = true; this.d.say(T("You have it: three beats under three fingers.", "寸关尺三部均已触及。"), "good"); }
     if (!this.said || t % 0.1 < 0.034) this.draw();
