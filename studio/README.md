@@ -1,0 +1,99 @@
+# TCMCraft Studio · 临床工作室
+
+The clinic of this pack as a place to work in with your hands: look at the patient, read the tongue under
+three lamps, feel the pulse at cun, guan and chi, needle a back by its bony landmarks, do tuina, and find,
+weigh and release the herbs. It runs on its own page, and as ClinicalCraft's hands-on window.
+
+**Everything here is synthetic and has not been reviewed by a clinician.** The people are invented; no real
+person's likeness was used. Findings, prescriptions, scoring and safety gates come from the pack's cases and
+are read from them, never restated: `node tools/facts.mjs --check` fails when they drift apart.
+
+## What it adds to the cases, and what it does not
+
+- It fires the cases' own interventions (`acu-prep`, `acu-insert`, `acu-remove`, `acu-document`, `tuina`,
+  `dispense`) and, in an engine that listens, their own findings. It adds no clinical fact to a case.
+- Needle depths other than BL23's, the pressures of tuina, and how firmly each pulse is felt are **authored
+  for the simulation**. Treat them as teaching values, not as guidance.
+- The insomnia case's supine needling has no station yet. It is still done from the Treat tab.
+
+## Measured against published references
+
+Run `python build/measure_skin.py <tan|lim|ong>` and `node tools/test.ts` to repeat these.
+
+| What | Here | Published | Source |
+|---|---|---|---|
+| Height and weight | 170.0 cm 78.0 kg; 158.0 cm 52.0 kg; 168.0 cm 68.0 kg | the cases' own records | `content/cases` |
+| Cheek colour, L\*a\*b\* | 58.0 11.5 14.2 (Mr Tan) | 58.9 11.4 14.2 | [1] |
+| Forehead | 56.7 12.1 15.3 | 56.4 11.7 16.3 | [1] |
+| Back of the hand | 55.6 9.2 17.5 (sun-browned) | 57.9 9.3 16.1 | [1] |
+| Healthy tongue, bare edge | 65.5 22.5 6.1 | 68.0 24.8 5.2 | [2] |
+| Radial artery depth at cun, guan, chi | 3.60, 2.74, 3.36 mm (set) | 3.60, 2.74, 3.36 mm | [3] |
+| Cun and chi from guan | 11.4 mm distal, 14.9 mm proximal (set) | the same | [3] |
+| Line between the iliac crests | 5 mm from the lower edge of L4 | L4 body or its lower edge in most men | [4] |
+| BL23 depth taught | 20 to 31 mm | 0.8 to 1.2 cun (20 to 31 mm) | [5] |
+| Lamps | 6501 K, 4773 K, 2560 K (computed) | daylight D65, ring light, warm lamp | `src/tongue/spectra.ts` |
+
+"Set" means the value was put in from the paper, not measured from something independent.
+
+1. Xiao K et al. 2017, *Skin Res Technol* 23:21-29, [doi 10.1111/srt.12295](https://doi.org/10.1111/srt.12295) (Chinese group). Found through PubMed; the means were read from a page reproducing the paper's Table 2.
+2. Kainuma M et al. 2015, [doi 10.1186/s12906-015-0904-0](https://doi.org/10.1186/s12906-015-0904-0). PubMed.
+3. Kim J et al. 2015, [doi 10.1155/2015/381634](https://doi.org/10.1155/2015/381634). PubMed.
+4. Snider KT et al. 2008, [doi 10.1097/BRS.0b013e318166f58c](https://doi.org/10.1097/BRS.0b013e318166f58c). PubMed.
+5. Gao et al. 2017, [doi 10.13703/j.0255-2930.2017.08.012](https://doi.org/10.13703/j.0255-2930.2017.08.012). PubMed. A safe depth depends on the patient's build: Chen et al. 2022, [doi 10.13703/j.0255-2930.20210820-k0007](https://doi.org/10.13703/j.0255-2930.20210820-k0007). PubMed.
+
+Point locations follow the WHO Standard Acupuncture Point Locations in the Western Pacific Region (2008).
+Blood's absorption is from S. Prahl's tables (omlc.org).
+
+## Other people's work in it
+
+| What | Licence | Where from |
+|---|---|---|
+| Body mesh, its shape targets and rig weights | CC0 | MakeHuman (makehumancommunity.org), `makehuman/data` |
+| Lumbar spine, pelvis, sacrum, ribs, kidneys | CC BY 4.0 | HuBMAP Human Reference Atlas, 3D Reference Object Library, male; fitted to Mr Tan and simplified |
+
+Everything else (rooms, furniture, clothes, hair, painted skin, tongue, herbs, hands' poses, prints, code) was
+made for this pack.
+
+## Build
+
+The pictures and models are built, not committed. In Blender's Python (`pip install bpy`, 5.x) with numpy, scipy
+and Pillow, a MakeHuman checkout (`MAKEHUMAN`) and the atlas model (see `build/back.py`):
+
+```bash
+cd studio/build
+python tiles.py /tmp/tiles && python prints.py /tmp/prints
+python build_consult.py tan <assets>/consult-tan .8 room     # then lim, ong without `room`; and once more tan without it
+python build_treat.py <assets>/treat-tan .8 room && python build_treat.py <assets>/treat-tan .8
+for w in tan lim ong; do python build_face.py $w <assets>/face-$w .8; done
+python build_hands.py <assets>/hands .8 && python build_disp.py <assets>/dispensary .8
+python chart.py <assets>/treat-tan /tmp/prints/points.png
+python publish.py <assets> tiles prints consult-tan:tan_head1600 consult-tan:tan_body1600 ...   # names: each scene.json's `skin`
+```
+
+The page, as one folder to host anywhere:
+
+```bash
+node tools/pack.mjs <assets> dist
+```
+
+In ClinicalCraft (docs/HANDS_ON.md there): copy `<assets>` to its `assets/local/tcm-studio`, then
+
+```bash
+CLINICALCRAFT_HANDS_ON=../TCMCraft/studio npm run build
+```
+
+## Check
+
+```bash
+node tools/facts.mjs --check                                   # the studio's facts are the cases'
+node --experimental-transform-types tools/test.ts              # every procedure's rules, for all seven cases
+sh offscreen/build.sh && xvfb-run -a node --experimental-transform-types tools/page.test.ts dist   # a simulated visitor presses everything
+tools/shot.sh <assets> out.png needle do=needles               # a picture of any station, worked by a script
+```
+
+## Layout
+
+`src/core` the renderer (WebGL 2, no dependencies) · `src/tongue` optics and surface · `src/hands` the
+procedures' rules, with no drawing in them · `src/app` the stations and their controls · `src/data` facts
+generated from the cases · `page` the standalone page · `host` ClinicalCraft's way in · `build` the Blender side ·
+`offscreen` drawing without a browser, for tests and pictures.

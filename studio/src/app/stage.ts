@@ -10,7 +10,7 @@ export interface Station {
   /** True when it takes the drag; otherwise the drag turns the view. */ down?(p: Touch): boolean;
   move?(p: Touch): void; up?(p: Touch): void; wheel?(d: number): boolean; leave?(): void; end?(): void;
 }
-export function net(base: string, got: (bytes: number) => void): Assets {
+export function net(base: string, got: (bytes: number) => void, zipped = ".bin"): Assets {
   const read = async (p: string): Promise<Uint8Array> => {
     const r = await fetch(base + p); if (!r.ok) throw new Error(`${p}: ${r.status}`);
     if (!r.body) { const b = new Uint8Array(await r.arrayBuffer()); got(b.length); return b; }
@@ -21,7 +21,7 @@ export function net(base: string, got: (bytes: number) => void): Assets {
   return {
     json: async (p) => JSON.parse(new TextDecoder().decode(await read(p))),
     bin: async (p) => {
-      const b = await read(p.replace(/\.bin\.gz$/, ".bin"));
+      const b = await read(p.replace(/\.bin\.gz$/, zipped));
       if (b[0] !== 0x1f || b[1] !== 0x8b) return b.buffer as ArrayBuffer; // the server unpacked it already
       return new Response(new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     },
@@ -35,11 +35,11 @@ export class Stage {
   private readonly scenes = new Map<string, Promise<Scene>>(); private raf = 0; private last = 0; private gone = false;
   private readonly drag = new Map<number, { x: number; y: number }>(); private mode: "none" | "work" | "turn" | "pinch" = "none"; private pinch = 0;
   readonly canvas: HTMLCanvasElement; private readonly off: (() => void)[] = []; bytes = 0; onbytes: ((n: number) => void) | null = null;
-  constructor(canvas: HTMLCanvasElement, assets: string | Assets, gl?: WebGL2RenderingContext) {
+  constructor(canvas: HTMLCanvasElement, assets: string | Assets, gl?: WebGL2RenderingContext, zipped?: string) {
     this.canvas = canvas;
     const g = gl ?? canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
     if (!g) throw new Error("webgl2");
-    this.gl = g; this.lib = new Library(g, typeof assets === "string" ? net(assets, (n) => { this.bytes += n; this.onbytes?.(this.bytes); }) : assets); this.r = new Renderer(g, this.lib);
+    this.gl = g; this.lib = new Library(g, typeof assets === "string" ? net(assets, (n) => { this.bytes += n; this.onbytes?.(this.bytes); }, zipped) : assets); this.r = new Renderer(g, this.lib);
     this.still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.listen();
   }

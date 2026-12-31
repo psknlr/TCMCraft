@@ -8,9 +8,18 @@ import { damp, frame, shift, type M4, type V3 } from "../core/math.ts";
 import { picture } from "../core/gl.ts";
 import type { Prop } from "../core/render.ts";
 import type { Touch, View } from "./stage.ts";
+/** A liquid-crystal number: seven bars to a figure, drawn as a small picture. */
+function figures(text: string): { width: number; height: number; data: Uint8Array } {
+  const W = 256, H = 64, d = new Uint8Array(W * H * 4), on: Record<string, string> = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": "" };
+  for (let i = 0; i < W * H; i++) d.set([124, 140, 116, 255], i * 4);
+  const bar = (x: number, y: number, w: number, h: number, c: number[]): void => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const k = i + Math.round((H - j) * 0.10); if (k >= 0 && k < W) d.set([...c, 255], (j * W + k) * 4); } };
+  let x = W - 60; const ink = [22, 28, 22], pale = [116, 131, 108]; bar(W - 34, 26, 16, 4, ink); bar(W - 38, 30, 4, 18, ink); bar(W - 34, 48, 16, 4, ink); bar(W - 22, 38, 4, 14, ink); bar(W - 28, 38, 8, 4, ink);
+  for (const ch of [...text.padStart(6)].reverse()) { if (ch === ".") { bar(x + 28, 50, 6, 6, ink); continue; } const s: Record<string, [number, number, number, number]> = { a: [4, 8, 18, 5], b: [20, 11, 5, 19], c: [20, 33, 5, 19], d: [4, 50, 18, 5], e: [1, 33, 5, 19], f: [1, 11, 5, 19], g: [4, 29, 18, 5] }; for (const [k, q] of Object.entries(s)) bar(x + q[0], q[1], q[2], q[3], (on[ch] ?? "").includes(k) ? ink : pale); x -= 33; }
+  return { width: W, height: H, data: d };
+}
 const FRONT: [number, number, number] = [0.377, 0.022, 0.195];
 export class DispenseWork extends Work {
-  de!: Dispensing; version = 0; private slots!: [string, V3][]; private drawer!: Prop[]; private pull = 0; private open: { name: string; at: V3 } | null = null; private pile!: Prop; private bits!: Prop; private plate!: Prop; private pouring = 0; private hot = ""; private amount = 0;
+  de!: Dispensing; version = 0; private slots!: [string, V3][]; private drawer!: Prop[]; private pull = 0; private open: { name: string; at: V3 } | null = null; private pile!: Prop; private bits!: Prop; private plate!: Prop; private pouring = 0; private hot = ""; private lcd!: Prop; private shown = ""; private amount = 0;
   names(): string[] { return ["dispensary"]; }
   view(): View { return { at: [0, 0.35, 1.18], yaw: 0, pitch: 0.10, dist: 1.62, fov: 42, near: 0.05, limits: { yaw: [-0.45, 0.45], pitch: [-0.05, 0.45], dist: [0.35, 1.9] } }; }
   private days(): number { const m = /(\d+)天/.exec(this.d.facts.rx[this.version].dose.zh) ?? /(\d+)天/.exec(this.d.facts.id.includes("lbp") ? "7天" : "14天"); return m ? Number(m[1]) : 7; }
@@ -21,6 +30,7 @@ export class DispenseWork extends Work {
     this.pile = s.prop(s.geo(heap()), { tint: [0.4, 0.3, 0.2], rough: 0.9 }, undefined, true);
     this.plate = s.prop(s.geo(turned([[0, 0.002], [0.062, 0.002], [0.074, 0.010], [0.076, 0.012], [0.074, 0.013], [0.060, 0.005], [0, 0.005]], 48)), { tint: [0.80, 0.82, 0.80], rough: 0.12, coat: 0.5 }, shift([0.30, -0.62, 0.92]), true);
     this.bits = s.prop(s.geo(block(0.01, 0.01, 0.01)), { rough: 0.75 }, shift([0.30, -0.62, 0.924]), true);
+    this.lcd = s.prop(s.geo({ pos: [-0.055, 0, -0.014, 0.055, 0, -0.014, 0.055, 0, 0.014, -0.055, 0, 0.014], nor: [0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0], uv: [0, 0, 1, 0, 1, 1, 0, 1], idx: [0, 1, 2, 0, 2, 3] }), { rough: 0.2, coat: 0.6 }, shift([0, -0.7318, 0.953])); this.lcd.shadow = false; this.shown = "";
     s.r.shadow = { at: [0.1, -0.6, 0.93], from: [-0.4, 0.2, 1], size: 1.1 };
   }
   start(v: number): void { this.version = v; this.de = new Dispensing(this.d.facts.rx[v].herbs, this.days(), (id) => this.d.step(id)); }
@@ -40,7 +50,7 @@ export class DispenseWork extends Work {
     this.pull = damp(this.pull, this.open ? 0.16 : 0, 6, dt); const o = this.open;
     this.drawer.forEach((p, i) => { p.hidden = !o; if (o) p.model = i === 2 ? frame([1, 0, 0], [0, 0, 1], [0, -1, 0], [o.at[0], o.at[1] - this.pull - 0.024, o.at[2] - 0.028]) : shift([o.at[0], o.at[1] - this.pull - (i ? -0.15 : 0.012), o.at[2] - (i ? 0.075 : 0)]); });
     if (this.pouring) { this.de.pour(this.pouring * dt * (this.pouring > 0 ? 2.6 : 2.0) * (this.fine ? 0.25 : 1)); const o = typeof document === "undefined" ? null : document.getElementById("grams"); if (o) o.textContent = `${this.de.pan.grams.toFixed(1)} g`; }
-    const g = this.de.pan.grams; this.amount = damp(this.amount, g, 14, dt); this.pile.hidden = this.amount < 0.05; const k = Math.cbrt(this.amount / 15), pan = this.meta("pan") as V3; const m: M4 = shift(pan); m[0] = m[5] = 0.030 + 0.034 * k; m[10] = 0.004 + 0.016 * k; this.pile.model = m;
+    const g = this.de.pan.grams, says = g.toFixed(1); if (says !== this.shown) { this.shown = says; const old = this.lcd.look.picture; this.lcd.look = { rough: 0.2, coat: 0.6, picture: picture(this.s.gl, figures(says) as never, { srgb: true }) }; if (old) this.s.gl.deleteTexture(old); } this.amount = damp(this.amount, g, 14, dt); this.pile.hidden = this.amount < 0.05; const k = Math.cbrt(this.amount / 15), pan = this.meta("pan") as V3; const m: M4 = shift(pan); m[0] = m[5] = 0.030 + 0.034 * k; m[10] = 0.004 + 0.016 * k; this.pile.model = m;
   }
   fine = false; pour(sign: number): void { this.pouring = sign; }
   private take(): void { const r = this.de.accept(); this.d.say(r.say, r.tone); if (r.ok) { this.open = null; this.bits.hidden = this.plate.hidden = true; this.s.go(this.view()); } this.d.refresh(); }

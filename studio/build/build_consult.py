@@ -50,12 +50,15 @@ objs = {g: join(o, g) for g, o in G.items()}
 lamps_ = [o for o in bpy.data.objects if o.type == "LIGHT"]
 tint = SHIRT[who]
 shirtm = tile("polo", tint) if tint != (1, 1, 1) else "polo"
-garments = [hang("shirt", Z["s"], Z["f"], "polo", 0), hang("collar", Z["cv"], Z["cf"], "polo", .0018), hang("trousers", Z["t"], Z["tf"], "drill", 0, 0)]
+sv, bands = hems(Z["s"], Z["f"], skip=[int(np.argmax([Z["s"][l][:, 2].mean() for l in loops(Z["f"])]))])
+garments = [hang("shirt", sv, Z["f"], "polo", 0), hang("collar", Z["cv"], Z["cf"], "polo", .0032), hang("trousers", Z["t"], Z["tf"], "drill", 0, 0)]
 if shirtm != "polo":
     for g in garments[:2]:
         g.data.materials.clear()
         g.data.materials.append(shirtm)
 pv, pf, bts = placket(Z["s"], float(Z["cv"][:, 2].min()) + .030)
+for bv, bf in bands:
+    garments.append(K.raw("hem", bv, bf, cloth_uv(bv, bf, K.SIZE["polo"]), shirtm if not isinstance(shirtm, str) else tile("polo")))
 garments.append(K.raw("placket", pv, pf, cloth_uv(pv, pf, K.SIZE["polo"]), shirtm if not isinstance(shirtm, str) else tile("polo")))
 btn = material("button", col=(.62, .66, .70), rough=.22, coat=.4)
 garments += [lathe([(0, .0002), (.0030, .0004), (.0042, .0012), (.0050, .0014), (.0054, .0006), (.0052, 0), (0, 0)], btn, b_, 24, rot=(90, 0, 0)) for b_ in bts]
@@ -75,7 +78,7 @@ st = p.strands()
 hc = p.o["hair_colour"]
 hairs, H3 = [], {}
 for nm, S, w in st:
-    S = F.carry(S)
+    S = F.carry(S) if nm != "arm" else carry_skin(F, S)
     H3[nm] = (S, w)
     hairs.append(curves(nm, S, w * 1.3, hc if nm != "lash" else (.004, .003, .003)))
 eyes = []
@@ -118,7 +121,7 @@ if "room" in sys.argv:
     sys.exit()
 light_map(cloth, .006, 80)
 a = light(cloth, sz(1024), int(48 * min(q, 1) + 4), margin=4)
-P.add(cloth, "cloth", kind="cloth", top=save_light(a, f"{out}/cloth.webp"))
+P.add(cloth, None, vl=at_corners(cloth, a), kind="cloth")
 mv = P.meshes[-1]
 say("lit clothes")
 for nm, o, ar, size, sp in (("head", head_o, head_a, 1024, 72), ("body", body_o, body_a, 1024, 56)):
@@ -141,6 +144,12 @@ uvc = m["uv"][k0].mean(1)
 hl = {}
 for nm, (S, w) in H3.items():
     _, i = ht.query(S[:, S.shape[1] // 2])
+    if nm == "arm":
+        lo_, hi_ = S.reshape(-1, 3).min(0), S.reshape(-1, 3).max(0)
+        q4 = np.zeros((S.shape[0], S.shape[1], 4), np.uint16)
+        q4[..., :3] = np.round((S - lo_) / (hi_ - lo_) * 65535)
+        hl[nm] = dict(n=len(S), k=S.shape[1], width=w, lo=lo_.tolist(), ext=(hi_ - lo_).tolist(), pts=P.put(q4), light=P.put(np.full((len(S), 3), 200, np.uint8)), top=.6, colour=list(hc), grey=0)
+        continue
     x, y = (uvc[i, 0] * 255).astype(int), ((1 - uvc[i, 1]) * 255).astype(int)
     c = a[y.clip(0, 255), x.clip(0, 255)]
     o = np.random.default_rng(1).permutation(len(S)) if nm == "hair" else np.arange(len(S))
@@ -151,9 +160,28 @@ for nm, (S, w) in H3.items():
     ct = float(np.percentile(c, 99.5))
     hl[nm] = dict(n=len(S), k=S.shape[1], width=w, lo=lo.tolist(), ext=(hi - lo).tolist(), pts=P.put(q4), light=P.put((np.sqrt(np.clip(c / ct, 0, 1)) * 255).astype(np.uint8)), top=ct,
                   colour=list(hc if nm != "lash" else (.004, .003, .003)), grey=p.o["grey"] if nm != "lash" else 0)
+cv_, cn_, ct_ = p.hair_cap()
+cu = ht.query(F.carry(cv_))[1]
+cv2 = F.carry(cv_)
+cn2 = np.zeros_like(cv2)
+fn_ = np.cross(cv2[ct_[:, 1]] - cv2[ct_[:, 0]], cv2[ct_[:, 2]] - cv2[ct_[:, 0]])
+for k_ in range(3):
+    np.add.at(cn2, ct_[:, k_], fn_)
+cn2 /= np.linalg.norm(cn2, axis=1, keepdims=True) + 1e-12
+cl_ = a[((1 - uvc[cu, 1]) * 255).astype(int).clip(0, 255), (uvc[cu, 0] * 255).astype(int).clip(0, 255)]
+P.mats["hair_cap"] = dict(tint=[float(x) * .8 for x in hc], rough=.8)
+P.mesh("hair_cap", cv2, cn2, ct_.reshape(-1), None, None, [dict(mat="hair_cap", start=0, count=int(ct_.size))], vl=cl_ * .5, kind="cap")
 say("hair lit")
 if p.o["glasses"]:
     P.add(bpy.data.objects["glasses"], kind="metal")
+    lv, lt = lenses(p.F)
+    lv = F.carry(lv)
+    ln_ = np.zeros_like(lv)
+    fn_ = np.cross(lv[lt[:, 1]] - lv[lt[:, 0]], lv[lt[:, 2]] - lv[lt[:, 0]])
+    for k_ in range(3):
+        np.add.at(ln_, lt[:, k_], fn_)
+    ln_ /= np.linalg.norm(ln_, axis=1, keepdims=True) + 1e-12
+    P.mesh("lenses", lv, ln_, lt.reshape(-1), kind="glass", groups=[dict(mat="lens", start=0, count=int(lt.size))])
 eye = [dict(at=F.carry(p.F.eye[s]).tolist(), r=.0159) for s in "LR"]
 mk = {n: F.carry(getattr(p.F, n)).tolist() for n in ("nose", "mouth")}
 for s in ("wrist.R", "lowerarm01.R", "finger2-1.R", "finger5-1.R", "neck01", "head"):

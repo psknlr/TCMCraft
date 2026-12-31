@@ -46,7 +46,7 @@ export class Renderer {
     const hf = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
     this.fmt = hf ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
     const mk = (n: string, v: string, f: string, d: string[] = []): void => { this.pr[n] = new Program(gl, v, f, d); };
-    mk("thing", S.VERT, S.FRAG); mk("skin", S.VERT, S.FRAG, ["SKIN"]); mk("eye", S.VERT, S.EYE); mk("tongue", S.VERT, TONGUE); mk("hair", S.HAIR_V, S.HAIR_F); mk("cast", S.VERT, S.DEPTH_F);
+    mk("thing", S.VERT, S.FRAG); mk("skin", S.VERT, S.FRAG, ["SKIN"]); mk("eye", S.VERT, S.EYE); mk("tongue", S.VERT, TONGUE); mk("hair", S.HAIR_V, S.HAIR_F); mk("glass", S.VERT, S.GLASS); mk("cast", S.VERT, S.DEPTH_F);
     mk("down", S.SCREEN_V, S.DOWN_F); mk("up", S.SCREEN_V, S.UP_F); mk("final", S.SCREEN_V, S.FINAL_F);
     this.empty = gl.createVertexArray()!;
     this.white = gl.createTexture()!;
@@ -155,14 +155,14 @@ export class Renderer {
       p.f("uHasAlb", a ? 1 : 0).f("uHasRel", r ? 1 : 0).tex("uAlb", a ?? this.white).tex("uRel", r ?? this.white);
     };
     for (const sc of this.scenes) for (const m of sc.meshes) {
-      if (m.hidden || m.kind === "skin" || m.kind === "tongue" || m.kind === "deep") continue;
+      if (m.hidden || m.kind === "skin" || m.kind === "tongue" || m.kind === "deep" || m.kind === "glass") continue;
       const fixed = m.kind === "static";
       p.m("uModel", ID).f("uLo", ...m.lo).f("uExt", ...m.ext).f("uMorph", this.person.breath * m.morph[0], this.person.blink * m.morph[1], this.person.speak * m.morph[2], 0).f("uBoxed", fixed ? 1 : 0);
       gl.bindVertexArray(m.vao);
       for (const g of m.groups) {
         const d = sc.mats[g.mat] ?? (m.kind === "mouth" ? { tint: (this.tongue ? [0.055, 0.008, 0.007] : [0.30, 0.05, 0.045]) as V3, rough: 0.35 } : {});
         mat(d, d.picture ? this.lib.ready.get(`prints/${d.picture}.webp`) ?? null : null);
-        p.tex("uLight", m.light ?? this.white).f("uTop", m.top).f("uHasLm", m.light ? 1 : 0);
+        p.tex("uLight", m.light ?? this.white).f("uTop", m.top).f("uHasLm", m.lit ? 3 : m.light ? 1 : 0);
         gl.drawElements(gl.TRIANGLES, g.count, m.type, g.start * (m.type === gl.UNSIGNED_INT ? 4 : 2));
         this.stats.draws++; this.stats.tris += g.count / 3;
       }
@@ -215,7 +215,7 @@ export class Renderer {
     if (this.tongue) {
       const t = this.tongue;
       p = this.room(this.pr.tongue.use()).m("uVP", vp).m("uShadowVP", svp).m("uModel", ID).f("uPress", 0, 0, 0, 0).f("uLamp", ...this.lamp.at, this.lamp.power).f("uLampC", ...this.lamp.colour).f("uLampN", ...this.lamp.dir);
-      p.f("uA", t.blood, t.edge, t.tip, t.wet).f("uB", t.coat, t.greasy, t.yellow, t.stain).f("uC2", t.teeth, t.veins, t.swell, 0).i("uScrN", Math.min(6, t.scrape.length));
+      p.f("uA", t.blood, t.edge, t.tip, t.wet).f("uB", t.coat, t.greasy, t.yellow, t.stain).f("uC2", t.teeth, t.veins, t.swell, (this.scenes.find((q) => q.meta.mouth)?.meta.mouth.long ?? [101, 62])[t.under ? 1 : 0]).i("uScrN", Math.min(6, t.scrape.length));
       const sc6 = new Float32Array(24); t.scrape.slice(-6).forEach((c, i) => sc6.set(c, i * 4)); p.v4("uScr[0]", sc6).tex("uLut", this.table(this.tongueLamp));
       const b4 = (p as unknown as { unit: number }).unit;
       for (const sc of this.scenes) for (const m of sc.meshes) if (m.kind === "tongue" && !m.hidden && (m.name === "under") === t.under) {
@@ -227,7 +227,7 @@ export class Renderer {
     // ---- eyes
     const ball = (this.ball ??= this.geo(sphere(40, 28)));
     for (const sc of this.scenes) if (sc.meta.eyes) {
-      p = this.room(this.pr.eye.use()).m("uVP", vp).m("uShadowVP", svp).f("uLo", 0, 0, 0).f("uExt", 1, 1, 1).f("uMorph", 0, 0, 0, 0).f("uGaze", ...this.person.gaze).f("uUp", 0, 0, 1).f("uIris", 0.030, 0.0135, 0.0060).f("uPupil", this.person.pupil);
+      p = this.room(this.pr.eye.use()).m("uVP", vp).m("uShadowVP", svp).f("uLo", 0, 0, 0).f("uExt", 1, 1, 1).f("uMorph", 0, 0, 0, 0).f("uGaze", ...glance(this.person.gaze)).f("uUp", 0, 0, 1).f("uIris", 0.030, 0.0135, 0.0060).f("uPupil", this.person.pupil);
       gl.bindVertexArray(ball.vao);
       for (const e of sc.meta.eyes as { at: V3; r: number }[]) { p.f("uC", ...e.at).f("uR", e.r).m("uModel", new Float32Array([e.r, 0, 0, 0, 0, e.r, 0, 0, 0, 0, e.r, 0, ...e.at, 1])); gl.drawElements(gl.TRIANGLES, ball.count, ball.type, 0); this.stats.draws++; }
     }
@@ -243,13 +243,20 @@ export class Renderer {
         // far off, fewer and wider strands cover the same head: each never thinner than a picture element can show
         const mid: V3 = [d.lo[0] + d.ext[0] / 2, d.lo[1] + d.ext[1] / 2, d.lo[2] + d.ext[2] / 2], pxm = (len(sub(mid, this.cam.eye)) * 2 * Math.tan(this.cam.fov / 2)) / this.h;
         const wide = h.name === "hair" ? Math.min(7, Math.max(1, (pxm * 1.15) / (d.width * 1.35))) : 1, n = Math.ceil(d.n / wide);
-        p.tex("uPts", h.pts).tex("uRootLight", h.light).f("uLo", ...d.lo).f("uExt", ...d.ext).f("uWidth", d.width * (h.name === "hair" ? 1.35 * wide : 1.1)).f("uTopL", d.top).f("uGrey", d.grey).i("uK", d.k).i("uW", h.w).f("uCol", ...d.colour);
+        p.tex("uPts", h.pts).tex("uRootLight", h.light).f("uLo", ...d.lo).f("uExt", ...d.ext).f("uWidth", d.width * (h.name === "hair" ? 1.35 * wide : h.name === "arm" ? 1 : 1.25)).f("uTopL", d.top).f("uGrey", d.grey).i("uK", d.k).i("uW", h.w).f("uCol", ...d.colour);
+        if (h.name === "arm" && pxm > 0.0006) continue; // too fine to see from here
         gl.bindVertexArray(h.vao);
         if (lid && this.person.blink > 0.4) continue;
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, d.k * 2, n);
         this.stats.draws++; this.stats.tris += n * (d.k - 1) * 2;
       }
       gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    }
+    // ---- spectacles
+    if (this.scenes.some((q) => q.meshes.some((m) => m.kind === "glass" && !m.hidden))) {
+      p = this.room(this.pr.glass.use()).m("uVP", vp).m("uShadowVP", svp).m("uModel", ID).f("uMorph", 0, 0, 0, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      for (const sc of this.scenes) for (const m of sc.meshes) if (m.kind === "glass" && !m.hidden) { p.f("uLo", ...m.lo).f("uExt", ...m.ext); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, m.type, 0); this.stats.draws++; }
+      gl.disable(gl.BLEND); gl.depthMask(true);
     }
     // ---- the camera
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.msaa!.fb);
@@ -275,6 +282,9 @@ export class Renderer {
     return t;
   }
 }
+
+/** Eyes turn only so far in the head before it follows: the look eased to a limit, for someone who faces -y. */
+function glance(g: V3): V3 { const h = Math.hypot(g[0], g[1]), a = 0.30 * Math.tanh(Math.atan2(g[0], -g[1]) / 0.30), b = 0.09 * Math.tanh(Math.atan2(g[2], h) / 0.09); return [Math.sin(a) * Math.cos(b), -Math.cos(a) * Math.cos(b), Math.sin(b)]; }
 
 export function sphere(nu: number, nv: number): Shape {
   const pos: number[] = [], idx: number[] = [];

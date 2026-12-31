@@ -33,7 +33,7 @@ def labels(out):
         t = old_paper(W, H, (240, 229, 203), i + 5)
         d = ImageDraw.Draw(t)
         d.rectangle((5, 5, W - 6, H - 6), outline=(120, 34, 26), width=2)
-        centred(d, (W / 2, H / 2 - 2), h, F(KAI, 66 if len(h) == 2 else 58), (34, 26, 22))
+        centred(d, (W / 2, H / 2 - 2), h, F(KAI, 92 if len(h) == 2 else 74 if len(h) == 3 else 58), (18, 13, 11))
         im.paste(t, (i % 8 * W, i // 8 * H))
     im.save(out + "/labels.png")
 

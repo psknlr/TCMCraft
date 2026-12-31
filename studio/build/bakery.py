@@ -58,6 +58,37 @@ def light(o, size, samples, uv="lm", margin=6):
     return denoise(c)
 
 
+def at_corners(o, a, uv="lm", calm=3):
+    """The baked light carried by the vertices instead of a sheet: read a little inside each corner of each face, shared
+    where faces meet, then evened along the cloth. Folded cloth has no clean flat mapping, so this is what stays seamless."""
+    me = o.data
+    nl, np_ = len(me.loops), len(me.polygons)
+    vi, uv_, ls, lt = np.zeros(nl, np.int32), np.zeros(nl * 2, np.float32), np.zeros(np_, np.int32), np.zeros(np_, np.int32)
+    me.loops.foreach_get("vertex_index", vi)
+    me.uv_layers[uv].data.foreach_get("uv", uv_)
+    me.polygons.foreach_get("loop_start", ls)
+    me.polygons.foreach_get("loop_total", lt)
+    uv_ = uv_.reshape(-1, 2)
+    p = np.repeat(np.arange(np_), lt)
+    c = np.stack([np.bincount(p, uv_[:, k]) / lt for k in (0, 1)], 1)[p]
+    h, w = a.shape[:2]
+    s = np.zeros((nl, 3))
+    for f in (.2, .45, .7):
+        q = uv_ * (1 - f) + c * f
+        s += a[((1 - q[:, 1]) * h).astype(int).clip(0, h - 1), (q[:, 0] * w).astype(int).clip(0, w - 1)] / 3
+    nv = len(me.vertices)
+    n = np.maximum(np.bincount(vi, minlength=nv), 1)[:, None]
+    L_ = np.stack([np.bincount(vi, s[:, k], nv) for k in range(3)], 1) / n
+    e = np.zeros(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get("vertices", e)
+    e = e.reshape(-1, 2)
+    d = np.maximum(np.bincount(e.ravel(), minlength=nv), 1)[:, None]
+    for _ in range(calm):
+        m = np.stack([np.bincount(e[:, 0], L_[e[:, 1], k], nv) + np.bincount(e[:, 1], L_[e[:, 0], k], nv) for k in range(3)], 1) / d
+        L_ = L_ * .4 + m * .6
+    return L_
+
+
 def save_light(a, path, q=90, top=None):
     """sqrt-coded light, with the value that white stands for."""
     top = float(top or max(np.percentile(a.max(-1), 99.9) * 1.05, .2))
@@ -155,7 +186,7 @@ class Pack:
         self.at += len(b) + pad
         return off
 
-    def mesh(self, name, v, n, idx, uv=None, lm=None, groups=None, morphs=None, **more):
+    def mesh(self, name, v, n, idx, uv=None, lm=None, groups=None, morphs=None, vl=None, **more):
         lo, hi = v.min(0), v.max(0)
         ext = np.maximum(hi - lo, 1e-6)
         m = dict(name=name, nv=len(v), ni=int(idx.size), lo=lo.tolist(), ext=ext.tolist(), **more)
@@ -168,6 +199,11 @@ class Pack:
             m["uv"] = self.put(uv.astype(np.float32))
         if lm is not None:
             m["lmuv"] = self.put(np.round(np.clip(lm, 0, 1) * 65535).astype(np.uint16))
+        if vl is not None:
+            m["top"] = float(np.percentile(vl.max(-1), 99.9) * 1.03)
+            c = np.full((len(v), 4), 255, np.uint8)
+            c[:, :3] = np.round(np.sqrt(np.clip(vl / m["top"], 0, 1)) * 255)
+            m["vl"] = self.put(c)
         for k, d in (morphs or {}).items():
             s = float(np.abs(d).max())
             if s < 2e-5:
@@ -182,7 +218,7 @@ class Pack:
         self.meshes.append(m)
         return m
 
-    def add(self, o, lm=None, **more):
+    def add(self, o, lm=None, vl=None, **more):
         """A Blender object with its two mappings, one draw for each material."""
         me = o.data
         me.calc_loop_triangles()
@@ -219,7 +255,7 @@ class Pack:
             nm = me.materials[k].name
             self.mats[nm] = MATS[nm][1]
             groups.append(dict(mat=nm, start=int(w[0] * 3), count=int(len(w) * 3)))
-        return self.mesh(o.name, co[vi[first]].astype(float), no[first], idx.reshape(-1), uv[first], l2[first] if lm else None, groups, sheet=lm, **more)
+        return self.mesh(o.name, co[vi[first]].astype(float), no[first], idx.reshape(-1), uv[first], l2[first] if lm else None, groups, sheet=lm, vl=None if vl is None else vl[vi[first]], **more)
 
     def save(self, **meta):
         raw_ = b"".join(self.buf)

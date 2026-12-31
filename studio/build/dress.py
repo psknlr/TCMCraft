@@ -64,6 +64,16 @@ class Outfit:
         self.J = {k: (to_b(a), to_b(b)) for k, (a, b) in person.jo.items()}
 
     def piece(self, faces, gap, soft=8, grow=0.0):
+        # a stray hole of a few faces inside the garment would pull itself to a point: close it
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        out = np.flatnonzero(~faces)
+        fo = self.f[out]
+        V = len(self.v)
+        g = coo_matrix((np.ones(fo.size), (np.repeat(np.arange(len(fo)), 4), fo.ravel())), (len(fo), V)).tocsr()
+        _, lab = connected_components(g @ g.T, directed=False)
+        faces = faces.copy()
+        faces[out[np.bincount(lab)[lab] < 40]] = True
         f = self.f[faces]
         used, inv = np.unique(f, return_inverse=True)
         f = inv.reshape(-1, 4)
@@ -77,12 +87,12 @@ class Outfit:
         return v, f, self.uv[faces], used
 
 
-def fall(name, v, f, body_v, body_f, frames=30, pin=None, shrink=-.04, mass=.25, bend=.6, stiff=12, air=2, gravity=1.0, thick=.004, extra=()):
+def fall(name, v, f, body_v, body_f, frames=30, pin=None, shrink=-.04, mass=.25, bend=.6, stiff=12, air=2, gravity=1.0, thick=.004, extra=(), quality=6):
     """Blender's cloth: the garment, a little too big for him, settles under its weight against the body."""
     import bpy
     sc = bpy.context.scene
     b = K.raw("collider", body_v, body_f, np.zeros((len(body_f), 4, 2)), K.material("none", col=(.5, .5, .5)))
-    cm = b.modifiers.new("c", "COLLISION")
+    b.modifiers.new("c", "COLLISION")
     b.collision.thickness_outer = thick
     b.collision.cloth_friction = 12
     cols = [b]
@@ -94,7 +104,7 @@ def fall(name, v, f, body_v, body_f, frames=30, pin=None, shrink=-.04, mass=.25,
                 g.add([i], float(w), "REPLACE")
     c = o.modifiers.new("cloth", "CLOTH")
     s = c.settings
-    s.quality = 6
+    s.quality = quality
     s.mass, s.air_damping = mass, air
     s.tension_stiffness = s.compression_stiffness = stiff
     s.shear_stiffness = stiff * .5
@@ -107,17 +117,70 @@ def fall(name, v, f, body_v, body_f, frames=30, pin=None, shrink=-.04, mass=.25,
     c.collision_settings.collision_quality = 3
     c.point_cache.frame_start, c.point_cache.frame_end = 1, frames + 1
     sc.frame_start, sc.frame_end = 1, frames + 1
+    r = np.zeros(len(v) * 3, np.float32)
     for fr in range(1, frames + 1):
         sc.frame_set(fr)
-    dg = bpy.context.evaluated_depsgraph_get()
-    e = o.evaluated_get(dg).to_mesh()
-    r = np.zeros(len(e.vertices) * 3, np.float32)
-    e.vertices.foreach_get("co", r)
+        if fr % 3 and fr < frames:
+            continue
+        e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        e.vertices.foreach_get("co", r)
+        wild = np.abs(r.reshape(-1, 3) - v).max() > .30
+        if wild:
+            break
     r = r.reshape(-1, 3).astype(float)
     sc.frame_set(1)
     for x in (o, b):
         bpy.data.objects.remove(x)
+    if wild and quality < 40:       # the solver came apart on this body: finer steps
+        print("cloth", name, "again with steps", quality * 2, "at frame", fr, flush=True)
+        return fall(name, v, f, body_v, body_f, frames, pin, shrink, mass, bend, stiff, air, gravity, thick, extra, quality * 2)
+    if wild:
+        raise RuntimeError("the cloth will not settle")
     return r
+
+
+def hems(v, f, reach=.028, wide=.018, th=.0013, skip=()):
+    """Turned, stitched hems: each cut edge made a smooth closed line with the cloth near it eased to match, then a band
+    of double cloth folded over it. Returns the eased garment and the bands (verts, faces)."""
+    v = v.copy()
+    n = normals(v, np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]]))
+    bands = []
+    for q, l in enumerate(loops(f)):
+        if q in skip or len(l) < 20:
+            continue
+        l = np.array(l)
+        c = np.fft.rfft(v[l], axis=0)
+        c[4:] = 0
+        new = np.fft.irfft(c, len(l), axis=0)
+        d = new - v[l]
+        e, i = cKDTree(v[l]).query(v)
+        w = smooth(reach, 0, e)
+        v += d[i] * w[:, None]
+        # inwards along the cloth from the edge
+        e2, j = cKDTree(v).query(new)
+        cen = v[e < reach * 1.6].mean(0) - new.mean(0)
+        ax = cen - 0
+        ax /= np.linalg.norm(ax) + 1e-9
+        rows = []
+        t = cKDTree(v)
+        for s_, o_ in ((0, .2), (-.0006, 1.0), (.004, 1.25), (wide * .5, 1.2), (wide - .001, 1.15), (wide, .15)):
+            p = new + ax * s_
+            _, k = t.query(p, k=5)
+            nn = n[k].mean(1)
+            nn /= np.linalg.norm(nn, axis=1, keepdims=True)
+            b = v[k].mean(1)
+            p = p - nn * ((p - b) * nn).sum(1, keepdims=True) + nn * th * o_
+            c = np.fft.rfft(p, axis=0)
+            c[6:] = 0
+            rows.append(np.fft.irfft(c, len(p), axis=0))
+        m = len(l)
+        V = np.concatenate(rows)
+        F = np.array([[r * m + a, r * m + (a + 1) % m, (r + 1) * m + (a + 1) % m, (r + 1) * m + a] for r in range(len(rows) - 1) for a in range(m)])
+        fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 0]])
+        if (fn * (V[F].mean(1) - V.mean(0))).sum() < 0:
+            F = F[:, ::-1]
+        bands.append((V, F))
+    return v, bands
 
 
 def cloth_uv(v, f, size):
@@ -189,15 +252,50 @@ def regions(O):
     return J, r, sl, arm, hip, neck
 
 
+def bridge(v, k=.9):
+    """Hung cloth does not follow the hollow under the chest: down the front it runs straight from what holds it out to
+    the next thing that does."""
+    from scipy.ndimage import gaussian_filter
+    from scipy.spatial import ConvexHull
+    z0, z1 = v[:, 2].min(), v[:, 2].max()
+    mid = np.median(v[np.abs(v[:, 0]) < .10][:, 1])
+    fr = (v[:, 1] < mid) & (np.abs(v[:, 0]) < .20) & (v[:, 2] < z1 - .05)
+    xs, zs = np.linspace(-.20, .20, 41), np.arange(z0, z1 - .04, .008)
+    X, Z = np.meshgrid(xs, zs, indexing="ij")
+    d, i = cKDTree(v[fr][:, [0, 2]]).query(np.stack([X.ravel(), Z.ravel()], 1), k=4)
+    w = 1 / (d + 1e-3)
+    y = ((v[fr][:, 1][i] * w).sum(1) / w.sum(1)).reshape(X.shape)
+    H = y.copy()
+    for a in range(len(xs)):
+        p = np.stack([zs, y[a]], 1)
+        h = ConvexHull(p).vertices
+        h = h[np.argsort(zs[h])]
+        lo = [j for j in h if y[a, j] <= np.interp(zs[j], [zs[0], zs[-1]], [y[a, 0], y[a, -1]]) + 1e-9]
+        H[a] = np.minimum(y[a], np.interp(zs, zs[lo], y[a][lo]))
+    D = gaussian_filter(H - y, (2, 2))
+    out = v.copy()
+    fx = np.clip((v[:, 0] + .20) / .01, 0, 39.999)
+    fz = np.clip((v[:, 2] - z0) / .008, 0, len(zs) - 1.001)
+    ax, az = fx.astype(int), fz.astype(int)
+    tx, tz = fx - ax, fz - az
+    q = D[ax, az] * (1 - tx) * (1 - tz) + D[ax + 1, az] * tx * (1 - tz) + D[ax, az + 1] * (1 - tx) * tz + D[ax + 1, az + 1] * tx * tz
+    out[fr, 1] += (q * k * smooth(.20, .15, np.abs(v[:, 0])))[fr]
+    return out
+
+
 def shirt(O, sleeve=.64, gap=.013, hem=.02, frames=34, neck_out=.012, shrink=-.05):
     J, r, sl, arm, hip, neck = regions(O)
     nz = neck[2] + neck_out + (r[:, 1] - neck[1]) * .55
     k = ((~arm & (r[:, 2] > hip + hem) & (r[:, 2] < np.where(np.abs(r[:, 0]) < .09, nz, 9))) | (arm & (sl < sleeve))) & (O.part == 1)
     v, f, _, _ = O.piece(k, gap, 60, .008)
+    v = bridge(v)
     lp = loops(f)
     top = max(lp, key=lambda l: v[l][:, 2].mean())
     pin = np.clip(1 - cKDTree(v[top]).query(v)[0] / .03, 0, 1)
-    s = fall("shirt", v, f, O.v, O.f, frames, pin, shrink)
+    for l in lp:                    # the stitched end of a sleeve holds its round
+        if l is not top and np.abs(v[l][:, 0]).min() > .05:
+            pin = np.maximum(pin, np.clip(1.4 - cKDTree(v[l]).query(v)[0] / .02, 0, 1))
+    s = bridge(fall("shirt", v, f, O.v, O.f, frames, pin, shrink), .85)
     return s, f, s[top]
 
 

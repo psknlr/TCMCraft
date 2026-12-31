@@ -9,12 +9,12 @@ export interface Assets {
   image(path: string): Promise<Pixels>;
 }
 export interface MatDef { tile?: string; picture?: string; tint?: V3; rough?: number; metal?: number; emit?: V3; sheen?: number; coat?: number; rel?: string }
-interface MeshDef { name: string; kind: string; nv: number; ni: number; lo: V3; ext: V3; pos: number; nor: number; uv?: number; lmuv?: number; idx: number; wide: boolean; sheet?: string; top?: number; sheet2?: string; top2?: number; groups: { mat: string; start: number; count: number }[]; morph?: Record<string, { at: number; scale: number }> }
+interface MeshDef { name: string; kind: string; nv: number; ni: number; lo: V3; ext: V3; pos: number; nor: number; uv?: number; lmuv?: number; vl?: number; idx: number; wide: boolean; sheet?: string; top?: number; sheet2?: string; top2?: number; groups: { mat: string; start: number; count: number }[]; morph?: Record<string, { at: number; scale: number }> }
 export interface HairDef { n: number; k: number; width: number; lo: V3; ext: V3; pts: number; light: number; top: number; colour: V3; grey: number }
 
 export interface Mesh {
   name: string; kind: string; vao: WebGLVertexArrayObject; type: number; lo: V3; ext: V3; count: number;
-  groups: { mat: string; start: number; count: number }[]; light: WebGLTexture | null; top: number; light2?: WebGLTexture; top2?: number; morph: [number, number, number]; hidden?: boolean;
+  groups: { mat: string; start: number; count: number }[]; light: WebGLTexture | null; top: number; lit?: boolean; light2?: WebGLTexture; top2?: number; morph: [number, number, number]; hidden?: boolean;
   /** The packed places and faces, kept where hands need them. */
   verts?: Float32Array; faces?: Uint32Array; normals?: Float32Array; uvs?: Float32Array;
 }
@@ -70,13 +70,14 @@ export class Scene {
     put(1, nor, 4, gl.BYTE, true);
     if (d.uv !== undefined) put(2, new Float32Array(buf, d.uv, d.nv * 2), 2, gl.FLOAT, false);
     if (d.lmuv !== undefined) put(3, new Uint16Array(buf, d.lmuv, d.nv * 2), 2, gl.UNSIGNED_SHORT, true);
+    if (d.vl !== undefined) put(7, new Uint8Array(buf, d.vl, d.nv * 4), 4, gl.UNSIGNED_BYTE, true);
     const morph: [number, number, number] = [0, 0, 0];
     ["breath", "blink", "speak"].forEach((k, i) => { const m = d.morph?.[k]; if (m) { put(4 + i, new Int16Array(buf, m.at, d.nv * 4), 4, gl.SHORT, true); morph[i] = m.scale; } });
     const ib = gl.createBuffer()!, idx = d.wide ? new Uint32Array(buf, d.idx, d.ni) : new Uint16Array(buf, d.idx, d.ni);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    const m: Mesh = { name: d.name, kind: d.kind, vao, type: d.wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, lo: d.lo, ext: d.ext, count: d.ni, groups: d.groups, light: null, top: d.top ?? 1, morph };
+    const m: Mesh = { name: d.name, kind: d.kind, vao, type: d.wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, lo: d.lo, ext: d.ext, count: d.ni, groups: d.groups, light: null, top: d.top ?? 1, morph, lit: d.vl !== undefined };
     if (keep) {
       m.verts = new Float32Array(d.nv * 3); m.normals = new Float32Array(d.nv * 3); m.faces = Uint32Array.from(idx);
       for (let i = 0; i < d.nv; i++) for (let k = 0; k < 3; k++) { m.verts[i * 3 + k] = d.lo[k] + (pos[i * 4 + k] / 65535) * d.ext[k]; m.normals[i * 3 + k] = nor[i * 4 + k] / 127; }

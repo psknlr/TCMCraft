@@ -25,11 +25,12 @@ export interface TongueState extends TongueLook { /** 0 out, 1 lifted. */ under:
 export const TONGUE = LIGHT + `
 in vec3 vW, vN; in vec2 vUv, vLm; in vec4 vS; in float vDent; out vec4 oC;
 uniform sampler2D uLight, uLut; uniform float uTop; uniform vec4 uA, uB, uC2, uLamp; uniform vec3 uLampC, uLampN; uniform vec4 uScr[6]; uniform int uScrN; uniform float uUnder;
-// uA blood, edge, tip, wet; uB coat mm, greasy, yellow, stain; uC2 teeth, veins mm, swell, pixel mm
+// uC2.w: the tongue's length in mm
+// uA blood, edge, tip, wet; uB coat mm, greasy, yellow, stain; uC2 teeth, veins mm, swell, length mm
 vec2 h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 vec3 mixt(float blood, float coat, float yellow) { // the lamp's table
   float x = clamp(log(max(blood, 0.0041) / 0.004) / log(35.0), 0.0, 1.0) * 23.0 + 0.5, y = sqrt(clamp(coat / 0.40, 0.0, 1.0)) * 15.0 + 0.5, z = clamp(yellow, 0.0, 1.0) * 5.0, f = min(floor(z), 4.0);
-  vec3 a = texture(uLut, vec2((x + f * 24.0) / 144.0, y / 16.0)).rgb, b = texture(uLut, vec2((x + (f + 1.0) * 24.0) / 144.0, y / 16.0)).rgb; a = mix(a, b, z - f); a *= a; return pow(a, vec3(1.12)) * 0.62; } // a little deeper than the published L*: those pictures were lit from all sides
+  vec3 a = texture(uLut, vec2((x + f * 24.0) / 144.0, y / 16.0)).rgb, b = texture(uLut, vec2((x + (f + 1.0) * 24.0) / 144.0, y / 16.0)).rgb; a = mix(a, b, z - f); a *= a; return pow(a, vec3(1.10)) * vec3(0.81, 0.80, 0.765); } // a little deeper than the published L*: those pictures were lit from all sides
 float L0; // the tongue's visible length in mm
 // thread-like papillae: a crowd of small cones, leaning to the throat. x: height, y: how near a tip
 vec2 filiform(vec2 q, float s) { vec2 p = q / s; p.y += 0.5 * mod(floor(p.x), 2.0); vec2 i = floor(p), f = fract(p); float m = 9.0, id = 0.0;
@@ -55,7 +56,7 @@ Sf surf(vec2 q) {
   return o; }
 void main() {
   vec3 v = normalize(uEye - vW), g = normalize(vN); if (dot(g, v) < 0.0) g = -g;
-  L0 = uUnder > 0.5 ? 62.0 : 76.0;
+  L0 = uC2.w;
   bool below = vUv.y > 1.5; vec2 q = vec2((vUv.x - 0.5) * 60.0, (below ? vUv.y - 2.0 : vUv.y) * 100.0);
   vec3 dp1 = dFdx(vW), dp2 = dFdy(vW); vec2 d1 = dFdx(q), d2 = dFdy(q); float px = max(length(d1), length(d2)); // mm in one picture element
   vec3 ta = cross(dp2, g), tb = cross(g, dp1), T = ta * d1.x + tb * d2.x, B = ta * d1.y + tb * d2.y; float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); T *= im; B *= im;
@@ -66,11 +67,11 @@ void main() {
     blood = uA.x * (0.80 + 0.40 * n1 + 0.18 * n2); blood += 0.070 * uA.y * smoothstep(0.62, 0.95, ed + 0.06 * n1) + 0.050 * uA.z * smoothstep(14.0, 1.0, s) + 0.008 * smoothstep(0.7, 1.0, ed);
     blood = mix(blood, blood * 2.1 + 0.030, c.fun * mix(0.35, 1.0, fine));
     float greasy = uB.y, between = mix(smoothstep(0.15, 0.9, c.tip), 1.0, greasy * 0.75);
-    coat = uB.x * 0.55 * pow(clamp(c.reg, 0.0, 1.4), 1.5) * mix(mix(0.75, 1.0, greasy), 1.6 * between, fine) * (1.0 - 0.92 * c.fun * fine) * (1.0 - 0.94 * c.scr);
+    coat = uB.x * 0.80 * pow(clamp(c.reg, 0.0, 1.4), 2.2) * mix(mix(0.75, 1.0, greasy), 1.6 * between, fine) * (1.0 - 0.92 * c.fun * fine) * (1.0 - 0.94 * c.scr);
     yel = uB.z * smoothstep(17.0, 34.0, s) * (0.75 + 0.5 * n1) + uB.w * smoothstep(8.0, 26.0, s) * (0.65 + 0.55 * n1); coat += uB.w * 0.05 * c.reg * (1.0 - c.scr);
     alb = mixt(blood, coat, yel);
     gr *= mix(1.0, 0.45, greasy * clamp(coat / 0.06, 0.0, 1.0)); gr *= fine * 0.75; // slime fills the gaps
-    alb *= mix(1.0, 0.86 + 0.20 * smoothstep(0.0, 0.7, max(c.tip, c.fun)), fine);
+    alb *= mix(1.0, 0.72 + 0.36 * smoothstep(0.0, 0.7, max(c.tip, c.fun)), fine);
     rough = mix(0.58, 0.17, wet); rough = mix(rough, rough * 0.85, greasy * min(1.0, coat / 0.08));
   } else {
     // the under side: thin smooth lining, a vein each side of the fold, a fringe outside each vein
@@ -83,11 +84,11 @@ void main() {
   }
   vec3 n = normalize(g - (T * gr.x + B * gr.y)), film = normalize(mix(n, g, 0.45 * wet));
   vec3 dN = fwidth(film); rough = sqrt(clamp(rough * rough + min(dot(dN, dN) * 0.25, 0.035), 0.0, 1.0));
-  vec3 sky = skyLight(g), irr = texture(uLight, vLm).rgb; irr = irr * irr * uTop; float occ = clamp(pow(lum(irr) / lum(sky), 0.8), 0.0, 1.0); irr *= clamp(skyLight(n) / sky, 0.5, 1.5);
+  vec3 sky = skyLight(g), irr = texture(uLight, vLm).rgb; irr = irr * irr * uTop; float occ = clamp(pow(lum(irr) / lum(sky), 0.8), 0.0, 1.0); irr *= clamp(skyLight(n) / sky, 0.5, 1.5) * 0.72; // it stands nearer the ring than the face: the camera is set for both
   vec3 lampS = vec3(0.0);
   if (uLamp.w > 0.0) { vec3 L = uLamp.xyz - vW; float d2b = dot(L, L); L /= sqrt(d2b); float k = uLamp.w / (d2b + 0.004), c = max(dot(n, L), 0.0); irr += uLampC * k * c; vec3 h = normalize(L + v); float a = rough * rough, nh = max(dot(film, h), 0.0), u = nh * nh * (a * a - 1.0) + 1.0; lampS = uLampC * k * max(dot(film, L), 0.0) * a * a / (PI * u * u) * 0.25; }
   float nv = clamp(dot(film, v), 0.02, 1.0); vec2 ab = dfg(rough, nv);
-  vec3 sp = reflectLight(vW, film, v, rough, 0.0) * (0.027 * ab.x + ab.y) * mix(0.35, 1.0, wet) * occ + lampS * 0.03;
+  vec3 sp = pow(reflectLight(vW, film, v, rough * 0.7, 0.0) * 0.16, vec3(1.7)) * (0.027 * ab.x + ab.y * 0.45) * mix(0.35, 1.0, wet) * occ + lampS * 0.03;
   oC = vec4(alb * irr + sp, 1.0);
 }`;
 export type { V3 };

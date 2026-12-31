@@ -9,6 +9,25 @@ def pigment(m, h):
     return DERMIS * np.exp(-m[..., None] * MEL - h[..., None] * HB)
 
 
+# Chinese skin measured with a spectrophotometer (Xiao et al. 2017, doi 10.1111/srt.12295): L*, a*, b* under D65
+SKIN = dict(forehead=(56.4, 11.7, 16.3), cheek=(58.9, 11.4, 14.2), hand=(57.9, 9.3, 16.1), arm=(60.9, 7.0, 15.0))
+
+
+def lab_rgb(c):
+    """CIELAB (D65) to linear sRGB."""
+    fy = (c[0] + 16) / 116
+    f = L([fy + c[1] / 500, fy, fy - c[2] / 200])
+    X = np.where(f > 6 / 29, f ** 3, 3 * (6 / 29) ** 2 * (f - 4 / 29)) * L([.9505, 1, 1.089])
+    return L([[3.2406, -1.5372, -.4986], [-.9689, 1.8758, .0415], [.0557, -.2040, 1.0570]]) @ X
+
+
+def gain(o):
+    """The two-pigment model gives how skin varies; its middle is set to the measured colour of a cheek. One gain for
+    the whole person, so the neck has no seam."""
+    c = L(SKIN["cheek"]) + [o.get("lighter", 0), 0, 0]
+    return lab_rgb(c) / pigment(L([o["tone"]]), L([o.get("blood", .24) + .09 * o.get("ruddy", 1)]))[0]
+
+
 class Surface:
     """A chart set at a size: each texel's place, normal and carried masks."""
     def __init__(self, mesh, parts, size, names):
@@ -96,15 +115,18 @@ def head(s, F, o, jo):
     x, y, z = P[..., 0], P[..., 1], P[..., 2]
     ax = np.abs(x)
     ez, mz, nz = F.eye["L"][2], F.mouth[2], F.nose[2]
-    lips = smooth(0.18, 0.5, m["lips"])
+    lips = smooth(0.50, 0.68, m["lips"] + 0.05 * fbm(P, 260, 2, 77))
     if o.get("rim") is not None:        # an open mouth shows the lips to their inner edge
         lips = np.maximum(lips, smooth(0.0070, 0.0040, cKDTree(o["rim"]).query(P, workers=4)[0]))
     # ---- pigment
     mel = np.full(x.shape, o["tone"], np.float32)
     hb = np.full(x.shape, o.get("blood", 0.24), np.float32)
     big, mid, fine = fbm(P, 28, 4, sd), fbm(P, 140, 4, sd + 1), fbm(P, 700, 3, sd + 2)
-    mel += 0.13 * big + 0.10 * mid + 0.05 * fine
-    hb += 0.07 * fbm(P, 45, 4, sd + 3) + 0.07 * fbm(P, 260, 3, sd + 4) + 0.03 * fbm(P, 1300, 2, sd + 5)
+    mel += 0.18 * big + 0.13 * mid + 0.07 * fine
+    hb += 0.11 * fbm(P, 45, 4, sd + 3) + 0.10 * fbm(P, 260, 3, sd + 4) + 0.03 * fbm(P, 1300, 2, sd + 5)
+    brow_ = smooth(ez + .014, ez + .030, z)          # the forehead: browner and redder than the cheek
+    mel += 0.13 * brow_
+    hb += 0.10 * brow_
     dn = np.linalg.norm(P - F.nose, axis=-1)
     hb += 0.20 * np.exp(-(dn / 0.018) ** 2) * o.get("ruddy", 1)
     for sx in (-1, 1):
@@ -125,12 +147,13 @@ def head(s, F, o, jo):
     r = np.random.default_rng(sd)
     pts = P
     up = pts[(pts[:, 2] > mz - 0.02) & (pts[:, 1] < F.eye["L"][1] + 0.07)]
-    for n, rad, k in ((int(70 * o["age"]) + 20, 0.0011, 0.22), (int(12 * o["age"]) + 1, 0.0028, 0.30), (3, 0.0014, 1.5)):
+    for n, rad, k in ((int(70 * o["age"]) + 20, 0.0011, 0.22), (int(12 * o["age"]) + 1, 0.0028, 0.30), (2, 0.0009, 1.3)):
         sites = up[r.integers(0, len(up), n)]
         d, i = cells(P, sites, 1)
         rr = rad * (0.6 + r.random(n))[i]
         mel += k * (0.5 + r.random(n))[i] * smooth(1.3, 0.6, d / rr * (1 + 0.35 * fine))
     col = pigment(np.clip(mel, 0.1, 6), np.clip(hb, 0.02, 3))
+    col = col * gain(o)
     # shaved beard: dark roots seen through the skin
     if o.get("beard"):
         jaw = smooth(0.0, 0.012, nz - 0.010 - z) * smooth(F.chin - 0.052, F.chin - 0.012, z) * smooth(F.eye["L"][1] + 0.105, F.eye["L"][1] + 0.075, y)
@@ -150,6 +173,7 @@ def head(s, F, o, jo):
         col = col * (1 - k[..., None]) + k[..., None] * L([0.045, 0.034, 0.028])
     # lips
     lc = pigment(np.full(x.shape, 0.55 * o["tone"]) + 0.12 * fbm(P, 300, 3, sd + 9), o.get("lipblood", 0.75) + 0.16 * fbm(P, 220, 3, sd + 8))
+    lc = lc * gain(o)
     lc = lc * (1 - 0.18 * np.exp(-((z - mz) / 0.0018) ** 2))[..., None]
     edge = np.clip(lips * (1 + 0.25 * mid), 0, 1)
     col = col * (1 - edge[..., None]) + lc * edge[..., None]
@@ -202,9 +226,11 @@ def body(s, o, jo, face=None):
     mel = o["tone"] * o.get("back", 1.14) + 0.20 * fbm(P, 11, 4, sd) + 0.10 * fbm(P, 90, 4, sd + 1) + 0.05 * fbm(P, 500, 3, sd + 2)
     hb = o.get("blood", 0.24) * 0.95 + 0.10 * fbm(P, 16, 4, sd + 3) + 0.07 * fbm(P, 160, 4, sd + 4) + 0.03 * fbm(P, 900, 2, sd + 5)
     sun = m["arm"] * o.get("sun", 0.35)
-    mel = mel + sun
+    mel = mel + sun * (0.55 + 0.5 * fbm(P, 24, 3, sd + 21) + 0.35 * np.clip(s.N[..., 2] * .5 - s.N[..., 1] * .1, -.5, .6))
+    # veins on the back of the hand and the inner forearm: bluish, faint
+    ve = smooth(0.10, 0.02, np.abs(fbm(P * L([1, 1, .35]), 46, 2, sd + 22))) * m["arm"] * (0.4 + 0.6 * m["hand"])
     hand = m["hand"]
-    hb = hb + 0.10 * hand
+    hb = hb - 0.09 * m["arm"] + 0.05 * hand
     r = np.random.default_rng(sd)
     pts = P
     for n, rad, k in ((260, 0.0009, 0.30), (45, 0.0020, 0.5), (16, 0.0016, 1.7), (5, 0.0028, 1.6)):
@@ -222,7 +248,9 @@ def body(s, o, jo, face=None):
         d = (P - L(c)) @ L(ax)
         hb = hb + k * np.exp(-(d / w) ** 2) * (0.7 + 0.5 * fbm(P, 70, 3, sd + 12))
     col = pigment(np.clip(mel, 0.1, 6), np.clip(hb, 0.02, 3))
-    h = 0.00022 * fbm(P, 110, 3, sd + 6) + 0.00005 * fbm(P, 800, 3, sd + 7)
+    col = col * gain(o)
+    col = col * (1 - 0.13 * ve[..., None] * L([1.25, 0.75, 0.55]))
+    h = 0.00025 * ve * m["hand"] + 0.00022 * fbm(P, 110, 3, sd + 6) + 0.00005 * fbm(P, 800, 3, sd + 7)
     roots, _, _, _ = scatter(s.v, s.tri, 2.2e5, sd + 5)
     d, _ = cells(P, roots, 2)
     f1, f2 = d[..., 0], d[..., 1]

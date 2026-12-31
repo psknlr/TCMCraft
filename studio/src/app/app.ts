@@ -19,7 +19,7 @@ export const PLACES: { id: Place; t: Two; make: (d: Desk) => Work; when: (c: Cas
   { id: "tuina", t: T("Tuina", "推拿"), make: (d) => new TuinaWork(d), when: (c, r) => !!c.acts.tuina && !r },
   { id: "dispense", t: T("Dispensary", "药房"), make: (d) => new DispenseWork(d), when: (_c, r) => !r },
 ];
-export interface Options { assets: string; caseId?: string; lang?: Lang; /** Inside ClinicalCraft: one case, no picker. */ inside?: boolean; onStep?: (interventionId: string) => void; onFound?: (findingId: string) => void; onEnd?: () => void }
+export interface Options { assets: string; /** How the packed scenes are named where they are served: ".bin" on the page, ".bin.gz" beside the engine. */ zipped?: string; caseId?: string; lang?: Lang; /** Inside ClinicalCraft: one case, no picker. */ inside?: boolean; onStep?: (interventionId: string) => void; onFound?: (findingId: string) => void; onEnd?: () => void }
 export interface Mounted { dispose(): void; resize(): void; pause(on: boolean): void; go(p: Place): Promise<void> }
 
 export function mount(root: HTMLElement, o: Options): Mounted {
@@ -27,7 +27,7 @@ export function mount(root: HTMLElement, o: Options): Mounted {
   const done = new Map<string, Two>(), t = (x: Two | undefined): string => (x ? x[lang] : "");
   const canvas = h("canvas", { class: "view", tabindex: "0" }), say = h("p", { class: "say", role: "status", "aria-live": "polite" }), load = h("div", { class: "load" }), panel = h("aside", { class: "panel" }), nav = h("nav", { class: "places" }), top = h("header", { class: "top" }), rec = h("details", { class: "rec" });
   root.classList.add("tcm-studio"); root.replaceChildren(h("div", { class: "scene" }, canvas, say, load, nav), h("div", { class: "side" }, top, panel, rec));
-  try { stage = new Stage(canvas, o.assets); }
+  try { stage = new Stage(canvas, o.assets, undefined, o.zipped); }
   catch { load.replaceChildren(h("p", { text: lang === "en" ? "This needs WebGL 2, which this browser does not offer." : "需要支持WebGL 2的浏览器。" })); return { dispose() {}, resize() {}, pause() {}, go: async () => {} }; }
   const desk: Desk = {
     stage, get facts() { return facts; }, get review() { return review; }, lang: () => lang, t,

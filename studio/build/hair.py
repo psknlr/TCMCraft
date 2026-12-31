@@ -109,9 +109,9 @@ def tan_hair(sc, n=24000, seed=5, thin=0.0, long=0.036, recede=0.0):
         back = smooth(0.02, 0.07, e[:, 1])[:, None]
         return unit(over * t * (1 - back) + down * (1 - t) + away * 0.9 * back)
     ln = (0.007 + (long - 0.007) * top) * (0.75 + 0.5 * r.random(len(p)))
-    lift = 0.35 + 0.35 * top * r.random(len(p)) + 0.12 * r.random(len(p))
-    S = sc.grow(p, flow, ln, 6, lift, seed, gravity=0.35, stiff=0.55, curl=0.10)
-    S = clump(S, 26, 0.55, seed)
+    lift = 0.24 + 0.26 * top * r.random(len(p)) + 0.08 * r.random(len(p))
+    S = sc.grow(p, flow, ln, 6, lift, seed, gravity=0.35, stiff=0.55, curl=0.07, cap=0.011)
+    S = clump(S, 26, 0.5, seed)
     return S, ctrl
 
 
@@ -153,7 +153,7 @@ def brows(sc, F, seed, n=420, thick=1.0, arch=0.0):
     for sx in (-1, 1):
         e = F.eye["L" if sx > 0 else "R"]
         t = r.random(n) ** 0.9
-        w = 0.0042 * thick * np.interp(t, [0, .2, .7, 1], [.8, 1, .75, .25])
+        w = 0.0046 * thick * np.interp(t, [0, .2, .7, 1], [.8, 1, .75, .25])
         x = 0.0135 + t * 0.041
         z = e[2] + 0.0195 + 0.0055 * np.sin(np.clip(t / 0.75, 0, 1.3) * 1.45) - 0.006 * np.maximum(t - 0.65, 0) / 0.35 + arch * t + (r.random(n) - 0.5) * 2 * w
         q = np.stack([sx * x, z], 1)

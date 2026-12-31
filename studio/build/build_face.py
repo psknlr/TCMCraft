@@ -25,7 +25,7 @@ F.keys = {}
 # the inside of the mouth stays inside the cheeks when it opens
 inn = np.setdiff1d(p.f[p.part == 4], p.f[p.part == 0])
 F.posed[inn, 0] *= .72
-m = F.whole()
+inside_ = F.posed[inn].copy()
 # the ring of vertices where the lips' skin meets the inside of the mouth
 rim = np.intersect1d(p.f[p.part == 4], p.f[p.part == 0])
 R_ = F.posed[rim]
@@ -39,12 +39,26 @@ wide = np.abs(R_[:, 0]).max()
 say("mouth", "gap", np.round(gap, 4), "front", round(front, 4), "half width", round(wide, 4))
 cz = (gap[0] + gap[1]) / 2
 C = L([0, front, gap[1]])        # the lower lip's upper edge at its foremost
-HW = min(.0265, max(.0215, wide * 1.0))
+# then the head goes back, so the chin clears the neck: everything in the mouth goes with it
+base_ = L([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])
+F.M = F.q.mats()
+was = F.carry(base_)
+F.q.turn("neck01", [1, 0, 0], -5).turn("neck03", [1, 0, 0], -7).turn("head", [1, 0, 0], -9)
+F.M = F.q.mats()
+F.posed = to_b(F.q.apply()) + F.shift
+F.posed[inn] = 0
+now = F.carry(base_)
+Rt = (now[1:] - now[0]).T @ np.linalg.inv((was[1:] - was[0]).T)
+back = lambda v: (np.asarray(v) - was[0]) @ Rt.T + now[0]
+F.posed[inn] = back(inside_)
+say("tilt", round(float(np.degrees(np.arccos((np.trace(Rt) - 1) / 2))), 1))
+m = F.whole()
+HW = float(np.clip(wide * 1.02, .0205, .0240))
 
 
 def path(t, lifted=False):
     """The tongue's midline from root (0) to tip (1): place and direction of its upper side."""
-    k = L([[.052, .010], [.036, .017], [.018, .0165], [.004, .0125], [-.010, .0050], [-.0195, -.0070], [-.0250, -.0210], [-.0265, -.0335]]) if not lifted else \
+    k = L([[.054, -.004], [.038, .0035], [.022, .0070], [.008, .0062], [-.004, .0010], [-.0135, -.0080], [-.0205, -.0190], [-.0250, -.0315]]) if not lifted else \
         L([[.040, -.012], [.030, -.010], [.022, -.004], [.0165, .005], [.013, .014], [.0125, .0215], [.0145, .0285], [.019, .033]])
     s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(k, axis=0).T))])
     from scipy.interpolate import CubicSpline
@@ -59,7 +73,7 @@ def tongue(nu=112, nv=150, swell=0., teeth=0., lifted=False):
     a = np.linspace(0, 2 * np.pi, nu, endpoint=False)
     # width and thickness along the length; the tip closes round
     tip = np.sqrt(np.clip(1 - np.clip((v - .66) / .34, 0, 1) ** 2.6, 0, 1))
-    w = HW * np.interp(v, [0, .3, .45, .68, 1], [.90, .93, .97, 1.04, 1.02]) * tip * (1 + .10 * swell)
+    w = HW * np.interp(v, [0, .35, .50, .70, 1], [.97, .97, .985, 1.06, 1.05]) * tip * (1 + .10 * swell)
     h = np.interp(v, [0, .4, .8, 1], [.0085, .0070, .0055, .0042]) * np.sqrt(tip) * (1 + .16 * swell)
     if lifted:
         w, h = w * .92, h * .8
@@ -78,7 +92,7 @@ def tongue(nu=112, nv=150, swell=0., teeth=0., lifted=False):
     if lifted:                       # the fold that ties it to the floor of the mouth
         Z = Z - np.where(sa < 0, 1, 0)[None] * .0030 * np.exp(-(X / .0016) ** 2) * smooth(.75, .35, v)[:, None]
     n2 = np.stack([-d[:, 1], d[:, 0]], 1)     # along (y, z): the upper side's outward direction
-    if n2[len(n2) // 2] @ L([-1, 1.0]) < 0:
+    if n2[len(n2) // 2] @ (L([1, -.3]) if lifted else L([-1, 1.0])) < 0:      # lifted, its upper side turns to the palate
         n2 = -n2
     Y = c[:, None, 0] + Z * n2[:, None, 0]
     ZZ = c[:, None, 1] + Z * n2[:, None, 1]
@@ -125,6 +139,7 @@ tm = material("tongue", col=(.42, .16, .15), rough=.35, sss=.0025)
 T = {}
 for nm, k in (("tongue", {}), ("under", dict(lifted=True))):
     v, f, uv, top = tongue(**k)
+    v = back(v)
     n = facing(v, f)
     c = v.mean(0)
     if ((v - np.repeat(v.reshape(150, 112, 3).mean(1), 112, 0)) * n).sum(1).mean() < 0:
@@ -155,6 +170,12 @@ for sgn, z0, hh, ws in ((1, gap[0] + .0030, .0098, (8.6, 6.8, 7.6, 6.6)),):
             o.matrix_world = Matrix.Translation((sx * x_, ty + y_, z0)) @ Euler((0, 0, sx * min(th, 1.45))).to_matrix().to_4x4() @ Matrix.Diagonal((1, .62, sgn * 1.0, 1))
     teeth.append(tube([(R_a * math.sin(t), ty + .0022 + .031 * (1 - math.cos(t)), z0 + sgn * .0062) for t in np.linspace(-1.05, 1.05, 30)], .0034, gum, 10))
 teeth = join(teeth, "teeth")
+teeth.data.transform(teeth.matrix_world)
+teeth.matrix_world = Matrix(np.block([[Rt, (now[0] - Rt @ was[0])[:, None]], [np.zeros((1, 3)), np.ones((1, 1))]]).tolist())
+teeth.data.transform(teeth.matrix_world)
+teeth.matrix_world = Matrix.Identity(4)
+_, front, cz = back([0, front, cz])
+Ct = back(C)
 bpy.context.view_layer.update()
 # the station's ring light, even and near, with the room dim behind it
 ring = lambda y, z, R, w_, pw: [panel_(y, z, R, w_, pw, a) for a in np.linspace(0, 2 * np.pi, 13)[:-1]]
@@ -195,8 +216,8 @@ for nm, t in T.items():
     f = t["f"]
     morphs = {}
     if nm == "tongue":
-        morphs = {"breath": tongue(swell=1)[0] - t["v"], "blink": tongue(teeth=1)[0] - t["v"]}
-        morphs["speak"] = np.stack([np.zeros(len(t["v"])), .0012 * smooth(.012, -.03, t["v"][:, 1] - C[1]), .0016 * smooth(.012, -.03, t["v"][:, 1] - C[1])], 1)
+        morphs = {"breath": back(tongue(swell=1)[0]) - t["v"], "blink": back(tongue(teeth=1)[0]) - t["v"]}
+        morphs["speak"] = np.stack([np.zeros(len(t["v"])), .0012 * smooth(.012, -.03, t["v"][:, 1] - Ct[1]), .0016 * smooth(.012, -.03, t["v"][:, 1] - Ct[1])], 1)
     # the seam where the round closes needs its own column for the light sheet
     key = np.concatenate([f.reshape(-1, 1), np.round(t["fuv"].reshape(-1, 2) * 65535).astype(int)], 1)
     _, first, iv = np.unique(key, axis=0, return_index=True, return_inverse=True)
@@ -210,5 +231,5 @@ hide("none")
 a = panorama((0, front - .06, cz), 512, int(64 * min(q, 1) + 16), [head_o, neck_o, mouth_o, teeth])
 sh_, sh9 = prefilter(a)
 [x.update(sheet2="head2", top2=top2) for x in P.meshes if x["name"] == "head"]
-P.save(who=who, env=dict(top=save_light(sh_, f"{out}/env.webp", 92, 30), at=[0, front - .06, cz], box=[[-1, front - 1, cz - 1], [1, front + 1, cz + 1]], sh=sh9.tolist()), mouth=dict(front=front, gap=gap, half=wide, tongue=C.tolist()), skin=dict(head=os.path.basename(b1), neck=os.path.basename(b2)))
+P.save(who=who, env=dict(top=save_light(sh_, f"{out}/env.webp", 92, 30), at=[0, front - .06, cz], box=[[-1, front - 1, cz - 1], [1, front + 1, cz + 1]], sh=sh9.tolist()), mouth=dict(front=front, gap=gap, half=wide, tongue=Ct.tolist(), long=[float(path(0., k)[2] * 1000) for k in (False, True)]), skin=dict(head=os.path.basename(b1), neck=os.path.basename(b2)))
 say("packed")

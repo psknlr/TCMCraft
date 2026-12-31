@@ -1,12 +1,12 @@
 /** Everything that is drawn. One surface shader with a branch for each kind of thing, fed by light baked in the room. */
 export const VERT = `
 layout(location=0) in vec4 aPos; layout(location=1) in vec4 aNor; layout(location=2) in vec2 aUv; layout(location=3) in vec2 aLm;
-layout(location=4) in vec4 aM0; layout(location=5) in vec4 aM1; layout(location=6) in vec4 aM2;
+layout(location=4) in vec4 aM0; layout(location=5) in vec4 aM1; layout(location=6) in vec4 aM2; layout(location=7) in vec4 aVl;
 uniform mat4 uVP, uModel, uShadowVP; uniform vec3 uLo, uExt; uniform vec4 uMorph; // weights x scale: breath, blink, speak
 uniform vec4 uPress; uniform vec4 uPressN; // a hand pressing: centre and radius, direction and depth
-out vec3 vW, vN; out vec2 vUv, vLm; out vec4 vS; out float vDent;
+out vec3 vW, vN; out vec2 vUv, vLm; out vec4 vS; out float vDent; out vec3 vLit;
 void main() {
-  vec3 p = uLo + aPos.xyz * uExt;
+  vLit = aVl.rgb; vec3 p = uLo + aPos.xyz * uExt;
   p += aM0.xyz * uMorph.x + aM1.xyz * uMorph.y + aM2.xyz * uMorph.z;
   vec3 n = aNor.xyz;
 #ifdef SKIN
@@ -59,7 +59,7 @@ float vnoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
 `;
 
 export const FRAG = LIGHT + `
-in vec3 vW, vN; in vec2 vUv, vLm; in vec4 vS; in float vDent;
+in vec3 vW, vN; in vec2 vUv, vLm; in vec4 vS; in float vDent; in vec3 vLit;
 uniform sampler2D uAlb, uRel, uLight, uMicro; uniform sampler2DShadow uShadow;
 uniform float uTop, uMetal, uRough, uSheen, uCoat, uHasLm, uHasAlb, uHasRel, uShadowOn, uBoxed, uGlow; uniform vec3 uTint, uEmit;
 uniform float uSee; uniform vec4 uMarks[16]; uniform int uMarkN; uniform vec4 uMarkC[16]; uniform vec4 uLamp; uniform vec3 uLampC, uLampN;
@@ -95,7 +95,8 @@ void main() {
   rough = clamp(rough, 0.03, 1.0);
   vec3 dN = fwidth(n); rough = sqrt(clamp(rough * rough + min(dot(dN, dN) * 0.25, 0.12), 0.0, 1.0)); // glints that would flicker are widened
   vec3 sky = skyLight(g), irr; float occ = 1.0;
-  if (uHasLm > 1.5) { occ = vLm.x * vLm.x; irr = skyLight(n) * mix(vec3(vLm.x * vLm.x), vec3(1.0), alb * 0.55 * (1.0 - vLm.x)); } // a hand: how open each place is, kept with it
+  if (uHasLm > 2.5) { irr = vLit * vLit * uTop; occ = clamp(pow(lum(irr) / lum(sky), 0.8), 0.0, 1.0); irr *= clamp(skyLight(n) / sky, 0.45, 1.7); } // light kept at the corners
+  else if (uHasLm > 1.5) { occ = vLm.x * vLm.x; irr = skyLight(n) * mix(vec3(vLm.x * vLm.x), vec3(1.0), alb * 0.55 * (1.0 - vLm.x)); } // a hand: how open each place is, kept with it
   else if (uHasLm > 0.5) { irr = texture(uLight, vLm).rgb; irr = irr * irr * uTop; occ = clamp(pow(lum(irr) / lum(sky), 0.8), 0.0, 1.0); irr *= clamp(skyLight(n) / sky, 0.45, 1.7); }
   else irr = skyLight(n);
   float sh = shade(); irr *= mix(0.42, 1.0, sh); occ *= mix(0.5, 1.0, sh);
@@ -106,7 +107,7 @@ void main() {
   vec3 f0 = mix(vec3(0.04), alb, metal), c;
   vec2 ab = dfg(rough, nv);
 #ifdef SKIN
-  vec3 s = reflectLight(vW, n, v, rough, 0.0) * (0.028 * ab.x + ab.y) * 0.75 + reflectLight(vW, normalize(mix(n, g, 0.5)), v, min(1.0, rough * 1.55), 0.0) * (0.028 * ab.x + ab.y) * 0.45;
+  vec3 s = reflectLight(vW, n, v, rough, 0.0) * (0.028 * ab.x + ab.y) * 1.05 + reflectLight(vW, normalize(mix(n, g, 0.5)), v, min(1.0, rough * 1.55), 0.0) * (0.028 * ab.x + ab.y) * 0.60;
   c = alb * irr + s * occ + lampS * 0.03;
   if (uSee > 0.0) { float w = uSee * smoothstep(0.02, 0.35, nv); c = mix(c, c * 0.5, w); oC = vec4(c, 1.0 - 0.80 * w); return; }
 #endif
@@ -141,9 +142,16 @@ void main() {
   vec3 n = normalize(mix(g, normalize(g + (g - z) * 0.55), inside));
   vec3 c = mix(scl * skyLight(g) * 1.02, iris * (skyLight(normalize(z - (g - z) * 0.8)) * 1.1), inside) * occ;
   float nv = clamp(dot(n, v), 0.02, 1.0), f = 0.026 + 0.974 * pow(1.0 - nv, 5.0);
-  c += reflectLight(vW, n, v, mix(0.10, 0.02, inside), 0.0) * f * mix(0.55, 1.0, smoothstep(0.40, 0.05, up));
+  c += reflectLight(vW, n, v, mix(0.10, 0.02, inside), 0.0) * f * mix(0.55, 1.5, smoothstep(0.40, 0.05, up));
+  float tear = smoothstep(0.045, 0.0, abs(up + 0.335)) * smoothstep(0.75, 0.4, abs(l.x)); c += reflectLight(vW, normalize(g + uUp * 0.9), v, 0.08, 0.0) * 0.10 * tear; // the wet line along the lower lid
   oC = vec4(c, 1.0);
 }`;
+
+/** Spectacle lenses: only what they mirror, over what is behind them. */
+export const GLASS = LIGHT + `
+in vec3 vW, vN; out vec4 oC;
+void main() { vec3 v = normalize(uEye - vW), n = normalize(vN); if (dot(n, v) < 0.0) n = -n; float nv = clamp(dot(n, v), 0.02, 1.0), f = 0.075 + 0.925 * pow(1.0 - nv, 5.0);
+  oC = vec4(reflectLight(vW, n, v, 0.02, 0.0) * f * vec3(0.75, 1.0, 0.92), 0.05 + 0.5 * f); }`;
 
 /** Hair, brows, lashes: each strand a ribbon that always faces the eye, its points read from a table. */
 export const HAIR_V = `
@@ -202,7 +210,7 @@ void main() {
   else { vec3 m = (texture(uT, vU + vec2(uE.x, 0.0)).rgb + texture(uT, vU - vec2(uE.x, 0.0)).rgb + texture(uT, vU + vec2(0.0, uE.y)).rgb + texture(uT, vU - vec2(0.0, uE.y)).rgb) * 0.25; c = max(c + (c - m) * uSharp / (1.0 + 2.0 * c), 0.0); }
   c += texture(uB, vU).rgb * uBloom;
   vec2 q = (vU - 0.5) * vec2(1.0, 0.9); c *= 1.0 - uVig * dot(q, q) * 1.6;
-  c = agx(c * uExp * uWB); c = pow(clamp(c, 0.0, 1.0), vec3(1.14)); c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.12);
+  c = agx(c * uExp * 1.16 * uWB); c = pow(clamp(c, 0.0, 1.0), vec3(1.22)); c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.12);
   c = clamp(c, 0.0, 1.0);
   oC = vec4(c + (hash(gl_FragCoord.xy + fract(uTime) * 61.7) - 0.5) / 160.0, 1.0);
 }`;

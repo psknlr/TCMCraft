@@ -115,6 +115,39 @@ class Figure:
         return (self.m["d"][k][used][i] * (w / w.sum(1, keepdims=True))[..., None]).sum(1)
 
 
+def carry_skin(F, S, parts=(1,)):
+    """Hairs on the limbs, moved with the skin they grow from (their resting place to the pose)."""
+    p = F.p
+    k = np.unique(p.f[np.isin(p.part, parts)])
+    _, i = cKDTree(p.rest[k]).query(S[:, 0], k=4)
+    W = rig()["W"][k[i]].mean(1)
+    n = S.shape[1]
+    P = S.reshape(-1, 3)
+    dm = np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1) * 10
+    return (to_b(F.q.apply(pts=dm, W=np.repeat(W, n, 0))) + F.shift).reshape(S.shape)
+
+
+def lenses(F):
+    """Thin curved lenses for his frames: (verts, tris) in the resting place."""
+    V, T = [], []
+    for sx in (-1, 1):
+        e = F.eye["L" if sx > 0 else "R"]
+        c = L([sx * .0335, F.nose[1] + .0125, e[2] - .003])
+        a = np.linspace(0, 2 * np.pi, 41)[:-1]
+        x = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .72 * .0252
+        z = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .72 * .0182
+        b = len(V)
+        for r in np.linspace(0, 1, 7):
+            for i in range(40):
+                X, Z = x[i] * r, z[i] * r
+                V.append([c[0] + X, c[1] + ((X * sx + .02) / .045) ** 2 * .006 - .0022 * (1 - r * r), c[2] + Z])
+        for k in range(6):
+            for i in range(40):
+                j = (i + 1) % 40
+                T += [[b + k * 40 + i, b + (k + 1) * 40 + i, b + (k + 1) * 40 + j], [b + k * 40 + i, b + (k + 1) * 40 + j, b + k * 40 + j]]
+    return np.array(V), np.array(T)
+
+
 def skin_material(name, base_, sss=.0022):
     m = material(name, picture=base_ + "_col.png", rough=None)
     nt = m.node_tree

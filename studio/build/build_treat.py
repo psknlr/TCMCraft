@@ -126,7 +126,7 @@ if "room" in sys.argv:
     sys.exit()
 P = Pack(out)
 light_map(cloth, .006, 80)
-P.add(cloth, "cloth", kind="cloth", top=save_light(light(cloth, sz(640), int(40 * min(q, 1) + 4), margin=4), f"{out}/cloth.webp"))
+P.add(cloth, None, vl=at_corners(cloth, light(cloth, sz(640), int(40 * min(q, 1) + 4), margin=4)), kind="cloth")
 say("lit cloth")
 for nm2, o, ar, size, sp in (("body", body_o, body_a, 1536, 64), ("head", head_o, head_a, 512, 48)):
     a = light(o, sz(size), int(sp * min(q, 1) + 6), "uv")
@@ -150,6 +150,18 @@ q4 = np.zeros((S.shape[0], S.shape[1], 4), np.uint16)
 q4[..., :3] = np.round((S - lo) / (hi - lo) * 65535)
 ct = float(np.percentile(c, 99.5))
 hair = dict(hair=dict(n=len(S), k=S.shape[1], width=w, lo=lo.tolist(), ext=(hi - lo).tolist(), pts=P.put(q4), light=P.put((np.sqrt(np.clip(c / ct, 0, 1)) * 255).astype(np.uint8)), top=ct, colour=list(hc), grey=p.o["grey"]))
+ht = cKDTree(shv[f0].mean(1))
+cv_, cn_, ct_ = p.hair_cap()
+cu = ht.query(F.carry(cv_))[1]
+cv2 = F.carry(cv_)
+cn2 = np.zeros_like(cv2)
+fn_ = np.cross(cv2[ct_[:, 1]] - cv2[ct_[:, 0]], cv2[ct_[:, 2]] - cv2[ct_[:, 0]])
+for k_ in range(3):
+    np.add.at(cn2, ct_[:, k_], fn_)
+cn2 /= np.linalg.norm(cn2, axis=1, keepdims=True) + 1e-12
+cl_ = a[((1 - uvc[cu, 1]) * 255).astype(int).clip(0, 255), (uvc[cu, 0] * 255).astype(int).clip(0, 255)]
+P.mats["hair_cap"] = dict(tint=[float(x) * .8 for x in hc], rough=.8)
+P.mesh("hair_cap", cv2, cn2, ct_.reshape(-1), None, None, [dict(mat="hair_cap", start=0, count=int(ct_.size))], vl=cl_ * .5, kind="cap")
 # ---- what lies beneath, unlit: drawn only when the learner looks through the skin
 for n, (v, f) in B.parts.items():
     pv = B.posed[n]
