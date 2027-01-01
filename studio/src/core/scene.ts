@@ -10,7 +10,7 @@ export interface Assets {
 }
 export interface MatDef { tile?: string; picture?: string; tint?: V3; rough?: number; metal?: number; emit?: V3; sheen?: number; coat?: number; rel?: string }
 interface MeshDef { name: string; kind: string; nv: number; ni: number; lo: V3; ext: V3; pos: number; nor: number; uv?: number; lmuv?: number; vl?: number; idx: number; wide: boolean; sheet?: string; top?: number; sheet2?: string; top2?: number; groups: { mat: string; start: number; count: number }[]; morph?: Record<string, { at: number; scale: number }> }
-export interface HairDef { n: number; k: number; width: number; lo: V3; ext: V3; pts: number; light: number; top: number; colour: V3; grey: number }
+export interface HairDef { n: number; k: number; width: number; lo: V3; ext: V3; pts: number; light: number; top: number; colour: V3; grey: number; /** The same strands with the eyes shut. */ shut?: number; /** The middle of the skull they lie on. */ mid?: V3 }
 
 export interface Mesh {
   name: string; kind: string; vao: WebGLVertexArrayObject; type: number; lo: V3; ext: V3; count: number;
@@ -18,7 +18,7 @@ export interface Mesh {
   /** The packed places and faces, kept where hands need them. */
   verts?: Float32Array; faces?: Uint32Array; normals?: Float32Array; uvs?: Float32Array;
 }
-export interface Hair { vao: WebGLVertexArrayObject; pts: WebGLTexture; light: WebGLTexture; w: number; def: HairDef; name: string }
+export interface Hair { vao: WebGLVertexArrayObject; pts: WebGLTexture; shut: WebGLTexture; light: WebGLTexture; w: number; def: HairDef; name: string }
 export interface Env { tex: WebGLTexture; top: number; at: V3; box: [V3, V3]; sh: Float32Array }
 
 /** Shared pictures: tiles, prints and painted skin, each fetched once. */
@@ -37,6 +37,8 @@ export class Library {
 
 export class Scene {
   dir = ""; meshes: Mesh[] = []; hair: Hair[] = []; mats: Record<string, MatDef> = {}; env: Env | null = null; meta: any = {};
+  /** The light on the two eyeballs, lids and lashes in the way, side by side: his right half is the left eye. */
+  eyeLight: { tex: WebGLTexture; top: number } | null = null;
   async load(gl: GL, lib: Library, dir: string, keep: string[] = []): Promise<this> {
     this.dir = dir;
     const js = await lib.assets.json(`${dir}/scene.json`), buf = await lib.assets.bin(`${dir}/scene.bin.gz`);
@@ -50,6 +52,7 @@ export class Scene {
     }
     if (js.skin) for (const s of Object.values(js.skin as Record<string, string>)) jobs.push(lib.want(`${dir}/${s}_col.webp`, { srgb: true, aniso: 8 }), lib.want(`${dir}/${s}_rel.webp`, { aniso: 8 }));
     if (js.env) jobs.push(lib.assets.image(`${dir}/env.webp`).then((i) => { this.env = { tex: picture(gl, i, { mips: false }), top: js.env.top, at: js.env.at, box: js.env.box, sh: new Float32Array(js.env.sh.flat()) }; }));
+    if (js.eyelight) jobs.push(lib.assets.image(`${dir}/${js.eyelight.sheet}.webp`).then((i) => { this.eyeLight = { tex: picture(gl, i, { mips: false }), top: js.eyelight.top }; }));
     for (const d of js.meshes as MeshDef[]) jobs.push(this.mesh(gl, lib, dir, d, buf, keep.includes(d.name)));
     for (const [name, h] of Object.entries((js.hair ?? {}) as Record<string, HairDef>)) this.hair.push(this.strands(gl, name, h, buf));
     await Promise.all(jobs);
@@ -90,8 +93,11 @@ export class Scene {
   private strands(gl: GL, name: string, h: HairDef, buf: ArrayBuffer): Hair {
     const total = h.n * h.k, w = 1024, H = Math.ceil(total / w), d = new Uint16Array(w * H * 4);
     d.set(new Uint16Array(buf, h.pts, total * 4));
-    const pts = table(gl, w, H, gl.RGBA16UI, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, d), LH = Math.ceil(h.n / w), l = new Uint8Array(w * LH * 4), src = new Uint8Array(buf, h.light, h.n * 3);
+    const pts = table(gl, w, H, gl.RGBA16UI, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, d);
+    let shut = pts;
+    if (h.shut !== undefined) { const e = new Uint16Array(w * H * 4); e.set(new Uint16Array(buf, h.shut, total * 4)); shut = table(gl, w, H, gl.RGBA16UI, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, e); }
+    const LH = Math.ceil(h.n / w), l = new Uint8Array(w * LH * 4), src = new Uint8Array(buf, h.light, h.n * 3);
     for (let i = 0; i < h.n; i++) { l[i * 4] = src[i * 3]; l[i * 4 + 1] = src[i * 3 + 1]; l[i * 4 + 2] = src[i * 3 + 2]; l[i * 4 + 3] = 255; }
-    return { vao: gl.createVertexArray()!, pts, light: table(gl, w, LH, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, l), w, def: h, name };
+    return { vao: gl.createVertexArray()!, pts, shut, light: table(gl, w, LH, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, l), w, def: h, name };
   }
 }

@@ -2,15 +2,15 @@
 import { h, T } from "./ui.ts";
 import { Work } from "./kit.ts";
 import { mix, type V3, sub } from "../core/math.ts";
-import type { View } from "./stage.ts";
+import { flicker, type View } from "./stage.ts";
 export class LookWork extends Work {
   private gaze: V3 = [0, -1, 0];
   names(): string[] { return ["consult", `consult-${this.d.facts.who}`]; }
-  view(): View { const n = this.meta("marks").nose as V3; return { at: [n[0] - 0.02, n[1] + 0.12, n[2] - 0.17], yaw: 0.10, pitch: 0.12, dist: 1.25, fov: 34, limits: { yaw: [-0.75, 0.9], pitch: [-0.08, 0.55], dist: [0.42, 1.7] } }; }
+  view(): View { const n = this.meta("marks").nose as V3; return { at: [n[0] - 0.02, n[1] + 0.12, n[2] - 0.17], yaw: 0.10, pitch: 0.12, dist: 1.25, fov: 34, aperture: 0.014, limits: { yaw: [-0.75, 0.9], pitch: [-0.08, 0.55], dist: [0.42, 1.7] } }; }
   begin(): void { this.d.found(this.d.facts.first.general); }
   hint() { return T("Drag to walk round, scroll or pinch to come closer.", "拖动可环视，滚轮或双指可拉近。"); }
   tick(_: number, t: number): void { // he looks at you, and away now and then
-    const e = (this.meta("eyes") as { at: V3 }[])[0].at, away = (t % 11) > 9.2, to = away ? [0.5, -0.8, -0.25] as V3 : sub(this.s.cam(this.s.view).eye, e); this.gaze = mix(this.gaze, to, 0.12); this.s.r.person.gaze = this.gaze;
+    const e = (this.meta("eyes") as { at: V3 }[])[0].at, away = (t % 11) > 9.2, to = away ? [0.5, -0.8, -0.25] as V3 : sub(this.s.cam(this.s.view).eye, e); this.gaze = mix(this.gaze, to, 0.12); const [fx, fz] = this.s.still ? [0, 0] : flicker(t), g = this.gaze, k = Math.hypot(...g); this.s.r.person.gaze = [g[0] + fx * k, g[1], g[2] + fz * k];
   }
   panel(): Node[] {
     const f = this.d.facts, p = f.patient, x = f.first.general, t = this.d.t;

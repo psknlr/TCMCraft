@@ -2,7 +2,7 @@
 
 Colour is a two-pigment model: melanin and haemoglobin over a pale dermis, each varying over the body as it does in
 life (cheeks, nose, ears and lips redder; eyelids, neck and forearms browner), then moles, freckles, veins, pores,
-wrinkles and shaved beard. Everything is computed; there is no photograph in it."""
+wrinkles and shaved beard. Everything here is computed. The heads' skin comes from photographs instead: photo.py."""
 import numpy as np, bpy
 from person import *
 from fields import *
@@ -142,13 +142,25 @@ def masks(v):
 
 def refine(v, faces, uv, part, levels, extra=None):
     """Catmull-Clark in Blender. extra: per-vertex columns carried along (weights, masks, morphs). -> dict of arrays."""
+    fine = np.isin(part, [0, 4, 5, 6, 7, 8]) & (faces.max(1) >= len(base()["v"]))        # a scanned head is fine enough at one
+    if fine.any() and not fine.all():
+        a = refine(v, faces[~fine], uv[~fine], part[~fine], levels, extra)
+        b = refine(v, faces[fine], uv[fine], part[fine], 1, extra)
+        b["f"] = b["f"] + len(a["v"])
+        return {k: np.concatenate([a[k], b[k]]) for k in a}
+    if fine.any():
+        levels = 1
     used, inv = np.unique(faces, return_inverse=True)
     f = inv.reshape(faces.shape)
+    three = f[:, 3] == f[:, 2]
+    polys = [q[:3] if t else q for q, t in zip(f.tolist(), three)]
+    corner = np.ones(f.shape, bool)
+    corner[three, 3] = False
     def run(P):
         me = bpy.data.meshes.new("r")
-        me.from_pydata(P.tolist(), [], f.tolist())
+        me.from_pydata(P.tolist(), [], polys)
         lay = me.uv_layers.new(name="uv")
-        lay.data.foreach_set("uv", uv.reshape(-1).astype(np.float32))
+        lay.data.foreach_set("uv", uv[corner].reshape(-1).astype(np.float32))
         at = me.attributes.new("part", "INT", "FACE")
         at.data.foreach_set("value", part.astype(np.int32))
         o = bpy.data.objects.new("r", me)

@@ -155,7 +155,7 @@ export class Renderer {
       p.f("uHasAlb", a ? 1 : 0).f("uHasRel", r ? 1 : 0).tex("uAlb", a ?? this.white).tex("uRel", r ?? this.white);
     };
     for (const sc of this.scenes) for (const m of sc.meshes) {
-      if (m.hidden || m.kind === "skin" || m.kind === "tongue" || m.kind === "deep" || m.kind === "glass") continue;
+      if (m.hidden || m.kind === "skin" || m.kind === "tongue" || m.kind === "deep" || m.kind === "glass" || m.kind === "tear") continue;
       const fixed = m.kind === "static";
       p.m("uModel", ID).f("uLo", ...m.lo).f("uExt", ...m.ext).f("uMorph", this.person.breath * m.morph[0], this.person.blink * m.morph[1], this.person.speak * m.morph[2], 0).f("uBoxed", fixed ? 1 : 0);
       gl.bindVertexArray(m.vao);
@@ -199,13 +199,13 @@ export class Renderer {
       const dir = sc.dir, f = `${dir}/${sc.meta.skin[m.name]}`;
       (p as unknown as { unit: number }).unit = b2;
       p.tex("uAlb", this.tileOf(f, "col") ?? this.white).tex("uRel", this.tileOf(f, "rel") ?? this.white).tex("uMicro", this.tileOf("tiles/leather", "rel") ?? this.white).tex("uLight", (this.tongue?.under ? m.light2 : null) ?? m.light ?? this.white);
-      p.f("uGlow", m.name === "head" ? 13 : 22).f("uTop", (this.tongue?.under ? m.top2 : 0) || m.top).f("uHasLm", m.light ? 1 : 0).f("uLo", ...m.lo).f("uExt", ...m.ext).f("uMorph", this.person.breath * m.morph[0], this.person.blink * m.morph[1], this.person.speak * m.morph[2], 0);
+      p.f("uGlow", m.name === "head" ? 15 : m.name === "nape" ? 26 : 22).f("uMicroK", m.name === "head" ? 0.12 : 0.34).f("uTop", (this.tongue?.under ? m.top2 : 0) || m.top).f("uHasLm", m.light ? 1 : 0).f("uLo", ...m.lo).f("uExt", ...m.ext).f("uMorph", this.person.breath * m.morph[0], this.person.blink * m.morph[1], this.person.speak * m.morph[2], 0);
       gl.bindVertexArray(m.vao);
       gl.drawElements(gl.TRIANGLES, m.count, m.type, 0);
       this.stats.draws++; this.stats.tris += m.count / 3;
     }
     if (this.xray > 0) { gl.disable(gl.BLEND); gl.cullFace(gl.BACK); gl.disable(gl.CULL_FACE); }
-    p.f("uSee", 0).i("uMarkN", 0).f("uPress", 0, 0, 0, 1).f("uPressN", 0, 0, -1, 0).f("uPressA", 0, 0, 0).f("uMorph", 0, 0, 0, 0).f("uGlow", 20);
+    p.f("uSee", 0).i("uMarkN", 0).f("uPress", 0, 0, 0, 1).f("uPressN", 0, 0, -1, 0).f("uPressA", 0, 0, 0).f("uMorph", 0, 0, 0, 0).f("uGlow", 20).f("uMicroK", 0.34);
     for (const q of this.props) {
       if (q.hidden || !q.look.skin) continue;
       (p as unknown as { unit: number }).unit = b2;
@@ -229,9 +229,10 @@ export class Renderer {
     // ---- eyes
     const ball = (this.ball ??= this.geo(sphere(40, 28)));
     for (const sc of this.scenes) if (sc.meta.eyes) {
-      p = this.room(this.pr.eye.use()).m("uVP", vp).m("uShadowVP", svp).f("uLo", 0, 0, 0).f("uExt", 1, 1, 1).f("uMorph", 0, 0, 0, 0).f("uGaze", ...glance(this.person.gaze)).f("uUp", 0, 0, 1).f("uIris", 0.020, 0.0088, 0.0042).f("uPupil", this.person.pupil);
+      p = this.room(this.pr.eye.use()).m("uVP", vp).m("uShadowVP", svp).f("uLo", 0, 0, 0).f("uExt", 1, 1, 1).f("uMorph", 0, 0, 0, 0).f("uGaze", ...glance(this.person.gaze)).f("uUp", 0, 0, 1).f("uIris", 0.0115, 0.0050, 0.0024).f("uPupil", this.person.pupil);
       gl.bindVertexArray(ball.vao);
-      for (const e of sc.meta.eyes as { at: V3; r: number }[]) { p.f("uC", ...e.at).f("uR", e.r).m("uModel", new Float32Array([e.r, 0, 0, 0, 0, e.r, 0, 0, 0, 0, e.r, 0, ...e.at, 1])); gl.drawElements(gl.TRIANGLES, ball.count, ball.type, 0); this.stats.draws++; }
+      p.tex("uEyeLight", sc.eyeLight?.tex ?? this.white).f("uEyeTop", sc.eyeLight?.top ?? 0);
+      for (const [i, e] of (sc.meta.eyes as { at: V3; r: number }[]).entries()) { p.f("uHalf", i).f("uC", ...e.at).f("uR", e.r).m("uModel", new Float32Array([e.r, 0, 0, 0, 0, e.r, 0, 0, 0, 0, e.r, 0, ...e.at, 1])); gl.drawElements(gl.TRIANGLES, ball.count, ball.type, 0); this.stats.draws++; }
     }
     // ---- hair
     const any = this.scenes.some((q) => q.hair.length);
@@ -243,21 +244,23 @@ export class Renderer {
         (p as unknown as { unit: number }).unit = b3;
         const d = h.def, lid = h.name === "lash";
         // far off, fewer and wider strands cover the same head: each never thinner than a picture element can show
+        p.f("uSkull", ...(d.mid ?? [0, 0, 0])).f("uHasSkull", d.mid && h.name === "hair" ? 1 : 0);
         const mid: V3 = [d.lo[0] + d.ext[0] / 2, d.lo[1] + d.ext[1] / 2, d.lo[2] + d.ext[2] / 2], pxm = (len(sub(mid, this.cam.eye)) * 2 * Math.tan(this.cam.fov / 2)) / this.h;
         const wide = h.name === "hair" ? Math.min(7, Math.max(1, (pxm * 1.15) / (d.width * 1.35))) : 1, n = Math.ceil(d.n / wide);
-        p.tex("uPts", h.pts).tex("uRootLight", h.light).f("uLo", ...d.lo).f("uExt", ...d.ext).f("uWidth", d.width * (h.name === "hair" ? 1.35 * wide : h.name === "arm" ? 1 : 1.25)).f("uTopL", d.top).f("uGrey", d.grey).i("uK", d.k).i("uW", h.w).f("uCol", ...d.colour);
+        p.tex("uPts", h.pts).tex("uShutPts", h.shut).f("uClose", h.def.shut !== undefined ? this.person.blink : 0).tex("uRootLight", h.light).f("uLo", ...d.lo).f("uExt", ...d.ext).f("uWidth", d.width * (h.name === "hair" ? 1.35 * wide : h.name === "arm" ? 1 : 1.25)).f("uTopL", d.top).f("uGrey", d.grey).i("uK", d.k).i("uW", h.w).f("uCol", ...d.colour);
         if (h.name === "arm" && pxm > 0.0006) continue; // too fine to see from here
         gl.bindVertexArray(h.vao);
-        if (lid && this.person.blink > 0.4) continue;
+        if (lid && h.def.shut === undefined && this.person.blink > 0.4) continue;
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, d.k * 2, n);
         this.stats.draws++; this.stats.tris += n * (d.k - 1) * 2;
       }
       gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     }
-    // ---- spectacles
-    if (this.scenes.some((q) => q.meshes.some((m) => m.kind === "glass" && !m.hidden))) {
-      p = this.room(this.pr.glass.use()).m("uVP", vp).m("uShadowVP", svp).m("uModel", ID).f("uMorph", 0, 0, 0, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-      for (const sc of this.scenes) for (const m of sc.meshes) if (m.kind === "glass" && !m.hidden) { p.f("uLo", ...m.lo).f("uExt", ...m.ext); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, m.type, 0); this.stats.draws++; }
+    // ---- spectacles, and the wet line along the lids
+    const clear = (m: Mesh): boolean => (m.kind === "glass" || m.kind === "tear") && !m.hidden;
+    if (this.scenes.some((q) => q.meshes.some(clear))) {
+      p = this.room(this.pr.glass.use()).m("uVP", vp).m("uShadowVP", svp).m("uModel", ID); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      for (const tear of [1, 0]) for (const sc of this.scenes) for (const m of sc.meshes) if (clear(m) && (m.kind === "tear") === (tear === 1)) { p.f("uTear", tear).f("uMorph", 0, this.person.blink * m.morph[1], 0, 0).f("uLo", ...m.lo).f("uExt", ...m.ext); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, m.type, 0); this.stats.draws++; }
       gl.disable(gl.BLEND); gl.depthMask(true);
     }
     // ---- the camera

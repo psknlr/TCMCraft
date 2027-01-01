@@ -60,6 +60,8 @@ class Figure:
         for s in ("left", "right"):
             i, x = target(f"expression/units/asian/eye-{s}-closure")
             d[i] += x
+        if self.p.scan:
+            d[self.p.n0:] = self.p.moved("eyeBlink_L", "eyeBlink_R")
         self.key("blink", d)
         # a breath: the chest lifts and widens, the belly swells
         v, jo = self.p.dm, self.p.jo
@@ -80,6 +82,8 @@ class Figure:
         i, x = target("expression/units/asian/mouth-open")
         d = np.zeros_like(v)
         d[i] += x * .35
+        if self.p.scan:
+            d[self.p.n0:] = self.p.moved("jawOpen", k=.22) + self.p.moved("mouthLowerDown_L", "mouthLowerDown_R", k=.25)
         self.key("speak", d)
 
     def whole(self):
@@ -133,10 +137,10 @@ def lenses(F):
     V, T = [], []
     for sx in (-1, 1):
         e = F.eye["L" if sx > 0 else "R"]
-        c = L([sx * .0335, F.nose[1] + .0125, e[2] - .003])
+        c = L([sx * .0325, F.nose[1] + .0135, e[2] - .001])
         a = np.linspace(0, 2 * np.pi, 41)[:-1]
-        x = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .72 * .0252
-        z = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .72 * .0182
+        x = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .72 * .0232
+        z = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .72 * .0165
         b = len(V)
         for r in np.linspace(0, 1, 7):
             for i in range(40):
@@ -188,9 +192,9 @@ def glasses(F):
     o = []
     for sx in (-1, 1):
         e = F.eye["L" if sx > 0 else "R"]
-        c = L([sx * .0335, F.nose[1] + .0125, e[2] - .003])
+        c = L([sx * .0325, F.nose[1] + .0135, e[2] - .001])
         a = np.linspace(0, 2 * np.pi, 41)[:-1]
-        rx, rz = .0255, .0185
+        rx, rz = .0235, .0168
         x = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .72 * rx
         z = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .72 * rz
         y = c[1] + ((x * sx + .02) / .045) ** 2 * .006

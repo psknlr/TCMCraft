@@ -51,7 +51,7 @@ export class TongueWork extends Work {
   move(p: Touch): void { const q = this.place(p); if (q && this.line && p.down) { this.line[1] = Math.min(this.line[1], q.s); this.line[2] = Math.max(this.line[2], q.s); } }
   up(): void { if (this.line && this.line[2] - this.line[1] > 6) { const l = this.state; this.d.say(this.rinsed ? (l.greasy > 0.5 ? T("The coating is sticky and comes away slowly. The body under it shows.", "苔腻，刮之不易脱，露出舌质。") : T("A thin coating comes away and leaves the pink body.", "薄苔可刮去，露出舌质。")) : T("Coffee-brown comes away with the coating. Rinse first.", "刮下的苔带咖啡色，应先漱口。")); } else if (this.line) this.state.scrape.pop(); this.line = null; }
   leave(): void { this.blade.hidden = true; }
-  tick(_: number, t: number): void { this.s.r.person.blink = 0; this.s.r.person.speak = this.s.still ? 0 : 0.5 + 0.5 * Math.sin(t * 7.3) * Math.sin(t * 1.9); }
+  tick(_: number, t: number): void { this.s.r.person.speak = this.s.still ? 0 : 0.5 + 0.5 * Math.sin(t * 7.3) * Math.sin(t * 1.9); }
   panel(): Node[] {
     const { t } = this.d, l = lookOf(this.d.facts.id, this.d.review), L = (x: Lit): string => t(({ warm: T("Waiting-area lamp", "候诊区暖光"), standard: T("Standard ring", "标准环形光"), daylight: T("Daylight", "自然光") } as const)[x]);
     const day = reading(l, "daylight", true), row = (x: Lit): HTMLElement => { const v = reading(l, x, x !== "warm"), e = deltaE(v, day); return h("tr", { "aria-current": x === this.lamp ? "true" : false }, h("th", { scope: "row", text: L(x) }), ...v.map((n) => h("td", { text: n.toFixed(0) })), h("td", { text: x === "daylight" ? "–" : e.toFixed(1) })); };

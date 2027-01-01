@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from figure import *
 from rooms import *
 from bakery import *
+from crown import Crown
 
 who, out = sys.argv[1], sys.argv[2]
 q = float(sys.argv[3]) if len(sys.argv) > 3 else 1
@@ -109,30 +110,14 @@ threads = [stitches(even(c_, .003, 0), np.stack([np.interp(np.linspace(0, 1, len
 btn = material("button", col=(.62, .66, .70), rough=.22, coat=.4)
 garments += [lathe([(0, .0002), (.0030, .0004), (.0042, .0012), (.0050, .0014), (.0054, .0006), (.0052, 0), (0, 0)], btn, b_, 24, rot=(90, 0, 0)) for b_ in bts]
 cloth = join(garments, "cloth")
-hm, bm_ = skin_material("skin_head", b1), skin_material("skin_body", b2)
-mouth = material("mouth", col=(.30, .05, .045), rough=.25)
+bm_ = skin_material("skin_body", b2)
 r = m["rest"][m["f"]].mean(1)
 part = m["part"]
-head_o, head_a = F.cut(np.isin(part, [0, 5]), "head", hm)
-mouth_o, mouth_a = F.cut(part == 4, "mouth", mouth)
+crown = Crown(F, b1)
 # bare skin that shows: forearms, hands, neck
 J, _, sl, arm, hip, neck = regions(type("o", (), dict(J=O.J, rest=m["rest"], f=m["f"], arm=m["mask"][:, p.names.index("arm")]))())
-show = (part == 2) | ((part == 1) & ((arm & (sl > .42)) | (~arm & (r[:, 2] > neck[2] - .045) & (np.abs(r[:, 0]) < .13))))
+show = (part == 2) | ((part == 1) & ((arm & (sl > .42)) | (~arm & (r[:, 2] > neck[2] - .060) & (np.abs(r[:, 0]) < .14))))
 body_o, body_a = F.cut(show, "body", bm_)
-# ---- hair, eyes, glasses
-st = p.strands()
-hc = p.o["hair_colour"]
-hairs, H3 = [], {}
-for nm, S, w in st:
-    S = F.carry(S) if nm != "arm" else carry_skin(F, S)
-    H3[nm] = (S, w)
-    hairs.append(curves(nm, S, w * 1.3, hc if nm != "lash" else (.004, .003, .003)))
-eyes = []
-sclera = material("eyeball", col=(.74, .70, .67), rough=.1, sss=.0015)
-for s in "LR":
-    e = F.carry(p.F.eye[s])
-    o = lathe([(.0159 * math.sin(a), -.0159 * math.cos(a)) for a in np.linspace(0, math.pi, 33)], sclera, tuple(e), 48, rot=(90, 0, 0), name="eye" + s)
-    eyes.append(o)
 if p.o["glasses"]:
     g = join(glasses(p.F), "glasses")
     n = len(g.data.vertices)
@@ -158,7 +143,7 @@ if "room" in sys.argv:
         top = save_light(a, f"{R.out}/{nm}.webp")
         R.add(o, nm, kind="static", top=top)
         say("lit", nm, round(top, 2))
-    hide = [head_o, body_o, mouth_o, cloth] + hairs + eyes + ([bpy.data.objects["glasses"]] if p.o["glasses"] else [])
+    hide = crown.objects() + [body_o, cloth] + ([bpy.data.objects["glasses"]] if p.o["glasses"] else [])
     a = panorama((0, hp[1] - .12, hp[2]), 512, int(128 * min(q, 1) + 16), hide)
     sh_, sh = prefilter(a)
     top = save_light(sh_, f"{R.out}/env.webp", 92, 14)
@@ -166,8 +151,13 @@ if "room" in sys.argv:
     say("room packed")
     sys.exit()
 light_map(cloth, .006, 80)
-a = light(cloth, sz(1024), int(48 * min(q, 1) + 4), margin=4)
-cl0 = at_corners(cloth, a)
+kept = f"{CACHE}/{who}_clothlight{sz(1024)}.npy"       # FAST: while only the head is being worked on
+if os.environ.get("FAST") and os.path.exists(kept):
+    cl0 = np.load(kept)
+else:
+    a = light(cloth, sz(1024), int(48 * min(q, 1) + 4), margin=4)
+    cl0 = at_corners(cloth, a)
+    np.save(kept, cl0)
 P.add(cloth, None, vl=cl0, kind="cloth")
 co0 = np.zeros(len(cloth.data.vertices) * 3, np.float32)
 cloth.data.vertices.foreach_get("co", co0)
@@ -181,56 +171,19 @@ P.mats["thread"] = dict(tint=THREAD[who], rough=.55, sheen=.2)
 P.mesh("thread", tv, tn, tt.reshape(-1), None, None, [dict(mat="thread", start=0, count=int(tt.size))], vl=cl0[i_].mean(1) * 1.05, kind="cloth")
 say("stitches", len(tt))
 say("lit clothes")
-Lt = {nm: light(o, sz(size), int(sp * min(q, 1) + 6), "uv") for nm, o, size, sp in (("head", head_o, 1024, 72), ("body", body_o, 1024, 56))}
-Lt["head"], Lt["body"] = knit((Lt["head"], head_a), (Lt["body"], body_a))
-for nm, o, ar, size, sp in (("head", head_o, head_a, 1024, 72), ("body", body_o, body_a, 1024, 56)):
-    a = Lt[nm]
-    P.mesh(nm, ar["v"], ar["n"], ar["idx"], ar["uv"], ar["uv"], [dict(mat=nm, start=0, count=int(ar["idx"].size))], ar["d"], kind="skin", sheet=nm, top=save_light(a, f"{out}/{nm}.webp", 92))
-    say("lit", nm)
-P.mesh("mouth", mouth_a["v"], mouth_a["n"], mouth_a["idx"], mouth_a["uv"], None, None, mouth_a["d"], kind="mouth")
-# the light in the hair: what falls on a shell a finger's breadth off the scalp, with the hair itself out of the way
-for h in hairs:
-    h.hide_render = True
-k0 = np.isin(part, [0, 5])
-shv = m["v"] + m["n"] * .012
-f0 = m["f"][k0]
-u0, i0 = np.unique(f0, return_inverse=True)
-shell_o = raw("shell", shv[u0], i0.reshape(-1, 4), m["uv"][k0], material("shell", col=(.8, .8, .8), rough=1))
-head_o.hide_render = True
-a = light(shell_o, 256, int(48 * min(q, 1) + 8), "uv", 8)
-ht = cKDTree(shv[f0].mean(1))
-uvc = m["uv"][k0].mean(1)
-hl = {}
-for nm, (S, w) in H3.items():
-    _, i = ht.query(S[:, S.shape[1] // 2])
-    if nm == "arm":
-        lo_, hi_ = S.reshape(-1, 3).min(0), S.reshape(-1, 3).max(0)
-        q4 = np.zeros((S.shape[0], S.shape[1], 4), np.uint16)
-        q4[..., :3] = np.round((S - lo_) / (hi_ - lo_) * 65535)
-        hl[nm] = dict(n=len(S), k=S.shape[1], width=w, lo=lo_.tolist(), ext=(hi_ - lo_).tolist(), pts=P.put(q4), light=P.put(np.full((len(S), 3), 200, np.uint8)), top=.6, colour=list(hc), grey=0)
-        continue
-    x, y = (uvc[i, 0] * 255).astype(int), ((1 - uvc[i, 1]) * 255).astype(int)
-    c = a[y.clip(0, 255), x.clip(0, 255)]
-    o = np.random.default_rng(1).permutation(len(S)) if nm == "hair" else np.arange(len(S))
-    S, c = S[o], c[o]
-    lo, hi = S.reshape(-1, 3).min(0), S.reshape(-1, 3).max(0)
-    q4 = np.zeros((S.shape[0], S.shape[1], 4), np.uint16)
-    q4[..., :3] = np.round((S - lo) / (hi - lo) * 65535)
-    ct = float(np.percentile(c, 99.5))
-    hl[nm] = dict(n=len(S), k=S.shape[1], width=w, lo=lo.tolist(), ext=(hi - lo).tolist(), pts=P.put(q4), light=P.put((np.sqrt(np.clip(c / ct, 0, 1)) * 255).astype(np.uint8)), top=ct,
-                  colour=list(hc if nm != "lash" else (.004, .003, .003)), grey=p.o["grey"] if nm != "lash" else 0)
-cv_, cn_, ct_ = p.hair_cap()
-cu = ht.query(F.carry(cv_))[1]
-cv2 = F.carry(cv_)
-cn2 = np.zeros_like(cv2)
-fn_ = np.cross(cv2[ct_[:, 1]] - cv2[ct_[:, 0]], cv2[ct_[:, 2]] - cv2[ct_[:, 0]])
-for k_ in range(3):
-    np.add.at(cn2, ct_[:, k_], fn_)
-cn2 /= np.linalg.norm(cn2, axis=1, keepdims=True) + 1e-12
-cl_ = a[((1 - uvc[cu, 1]) * 255).astype(int).clip(0, 255), (uvc[cu, 0] * 255).astype(int).clip(0, 255)]
-P.mats["hair_cap"] = dict(tint=[float(x) * .8 for x in hc], rough=.8)
-P.mesh("hair_cap", cv2, cn2, ct_.reshape(-1), None, None, [dict(mat="hair_cap", start=0, count=int(ct_.size))], vl=cl_ * .5, kind="cap")
-say("hair lit")
+k_ = min(q, 1)
+Lt = crown.light(sz(1024), int(40 * k_ + 6))
+kept = f"{CACHE}/{who}_bodylight{sz(1024)}.npy"
+if os.environ.get("FAST") and os.path.exists(kept):
+    Lt["body"] = np.load(kept)
+else:
+    Lt["body"] = light(body_o, sz(1024), int(56 * k_ + 6), "uv")
+    np.save(kept, Lt["body"])
+say("lit skin")
+Lt["head"], Lt["nape"] = knit((Lt["head"], crown.pieces["head"][1]), (Lt["nape"], crown.pieces["nape"][1]))
+P.mesh("body", body_a["v"], body_a["n"], body_a["idx"], body_a["uv"], body_a["uv"], [dict(mat="body", start=0, count=int(body_a["idx"].size))], body_a["d"], kind="skin", sheet="body", top=save_light(Lt["body"], f"{out}/body.webp", 92))
+packed = crown.pack(P, out, Lt, int(24 * k_ + 8))
+say("lit eyes and hair")
 if p.o["glasses"]:
     P.add(bpy.data.objects["glasses"], kind="metal")
     lv, lt = lenses(p.F)
@@ -241,9 +194,8 @@ if p.o["glasses"]:
         np.add.at(ln_, lt[:, k_], fn_)
     ln_ /= np.linalg.norm(ln_, axis=1, keepdims=True) + 1e-12
     P.mesh("lenses", lv, ln_, lt.reshape(-1), kind="glass", groups=[dict(mat="lens", start=0, count=int(lt.size))])
-eye = [dict(at=F.carry(p.F.eye[s]).tolist(), r=.0159) for s in "LR"]
 mk = {n: F.carry(getattr(p.F, n)).tolist() for n in ("nose", "mouth")}
 for s in ("wrist.R", "lowerarm01.R", "finger2-1.R", "finger5-1.R", "neck01", "head"):
     mk[s] = F.at(s).tolist()
-n = P.save(who=who, hair=hl, eyes=eye, marks=mk, fitted=p.fitted, skin=dict(head=os.path.basename(b1), body=os.path.basename(b2)))
+n = P.save(who=who, **packed, marks=mk, fitted=p.fitted, skin=dict(**crown.names(), body=os.path.basename(b2)))
 say("packed", n)

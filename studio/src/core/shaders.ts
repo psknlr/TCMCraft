@@ -63,7 +63,7 @@ float vnoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
 export const FRAG = LIGHT + `
 in vec3 vW, vN; in vec2 vUv, vLm; in vec4 vS; in float vDent; in vec3 vLit;
 uniform sampler2D uAlb, uRel, uLight, uMicro; uniform sampler2DShadow uShadow;
-uniform float uTop, uMetal, uRough, uSheen, uCoat, uHasLm, uHasAlb, uHasRel, uShadowOn, uBoxed, uGlow; uniform vec3 uTint, uEmit;
+uniform float uTop, uMetal, uRough, uSheen, uCoat, uHasLm, uHasAlb, uHasRel, uShadowOn, uBoxed, uGlow, uMicroK; uniform vec3 uTint, uEmit;
 uniform float uSee; uniform vec4 uMarks[16]; uniform int uMarkN; uniform vec4 uMarkC[16]; uniform vec4 uLamp; uniform vec3 uLampC, uLampN;
 out vec4 oC;
 vec3 bump(vec3 n, vec3 t, vec2 uv, vec3 p) { // the mapping's own frame, from how it changes across the picture
@@ -85,7 +85,7 @@ void main() {
 #ifdef SKIN
   vec4 tx = texture(uAlb, tv); alb = tx.rgb;
   vec3 rl = texture(uRel, tv).rgb; vec2 t = rl.xy * 2.0 - 1.0; rough = rl.z;
-  vec2 mi = texture(uMicro, vUv * uGlow).xy * 2.0 - 1.0; t += mi * 0.34;
+  vec2 mi = texture(uMicro, vUv * uGlow).xy * 2.0 - 1.0; t += mi * uMicroK;
   n = bump(g, vec3(t, sqrt(max(0.05, 1.0 - dot(t, t)))), vec2(vUv.x, vUv.y), vW);
   for (int i = 0; i < uMarkN; i++) { float d = distance(vW, uMarks[i].xyz), r = uMarks[i].w; vec4 c = uMarkC[i];
     float e = c.a < 0.0 ? smoothstep(r * 1.12, r, d) * smoothstep(r * 0.62, r * 0.80, d) * -c.a : smoothstep(r, r * 0.35, d) * c.a; alb = c.a < 0.0 ? mix(alb, c.rgb, e) : alb * mix(vec3(1.0), c.rgb, e); }
@@ -136,10 +136,10 @@ void main() {
 /** Eyes: a ball whose front clears to an iris set behind a cornea. */
 export const EYE = LIGHT + `
 in vec3 vW, vN; in vec2 vUv, vLm; in vec4 vS; in float vDent; out vec4 oC;
-uniform vec3 uC, uGaze, uIris; uniform float uR, uPupil, uShut; uniform vec3 uUp;
+uniform vec3 uC, uGaze, uIris; uniform float uR, uPupil, uHalf, uEyeTop; uniform vec3 uUp; uniform sampler2D uEyeLight; // uHalf: which half of the sheet is this eye's
 void main() {
   vec3 v = normalize(uEye - vW), g = normalize(vW - uC), z = normalize(uGaze), x = normalize(cross(uUp, z)), y = cross(z, x);
-  vec3 l = vec3(dot(g, x), dot(g, y), dot(g, z)); float ang = acos(clamp(l.z, -1.0, 1.0)), lim = 0.378; // the iris is 11.7 mm across on a 31.8 mm lid-fitted ball
+  vec3 l = vec3(dot(g, x), dot(g, y), dot(g, z)); float ang = acos(clamp(l.z, -1.0, 1.0)), lim = asin(0.00585 / uR); // the iris is 11.7 mm across, whatever the ball the lids were fitted to
   float inside = 1.0 - smoothstep(lim - 0.035, lim + 0.012, ang);
   // through the cornea to the iris plane
   vec3 rv = refract(-v, normalize(mix(g, z, 0.25)), 1.0 / 1.376); vec3 lr = vec3(dot(rv, x), dot(rv, y), dot(rv, z)); vec2 p = l.xy * uR; p += lr.xy / max(-lr.z, 0.35) * 0.0024 * inside;
@@ -151,54 +151,63 @@ void main() {
   vec3 scl = vec3(0.56, 0.505, 0.47) * (1.0 - 0.10 * smoothstep(0.4, 1.0, ang)); scl = mix(scl, vec3(0.60, 0.22, 0.17), ve * 0.30 + 0.16 * smoothstep(0.55, 1.05, abs(l.x)));
   // lids and lashes keep light off the upper part and the corners
   float up = dot(g, uUp), occ = (0.34 + 0.66 * smoothstep(0.42, -0.02, up)) * (0.45 + 0.55 * smoothstep(0.92, 0.35, abs(l.x)));
+  vec3 le = skyLight(g), li = skyLight(normalize(z - (g - z) * 0.8));
+  if (uEyeTop > 0.0) { // baked: what the lids, lashes and brow leave of the room's light
+    vec2 q = vec2(atan(g.x, -g.y) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(g.z, -1.0, 1.0)) / PI); q.y = (q.y - 0.02) / 0.96;
+    vec3 b = texture(uEyeLight, vec2((clamp(q.x, 0.01, 0.99) + uHalf) * 0.5, q.y)).rgb; b = b * b * uEyeTop; occ = clamp(lum(b) / max(lum(le), 1e-3), 0.0, 1.0); li *= mix(occ, 1.0, 0.25); le = b; } else { le *= occ; li *= occ; }
   vec3 n = normalize(mix(g, normalize(g + (g - z) * 0.55), inside));
-  vec3 c = mix(scl * skyLight(g) * 1.02, iris * (skyLight(normalize(z - (g - z) * 0.8)) * 1.1), inside) * occ;
+  vec3 c = mix(scl * le * 1.02, iris * li * 1.1, inside);
   float nv = clamp(dot(n, v), 0.02, 1.0), f = 0.026 + 0.974 * pow(1.0 - nv, 5.0);
-  c += reflectLight(vW, n, v, mix(0.10, 0.02, inside), 0.0) * f * mix(0.55, 1.5, smoothstep(0.40, 0.05, up));
-  float tear = smoothstep(0.045, 0.0, abs(up + 0.335)) * smoothstep(0.75, 0.4, abs(l.x)); c += reflectLight(vW, normalize(g + uUp * 0.9), v, 0.08, 0.0) * 0.10 * tear; // the wet line along the lower lid
+  c += reflectLight(vW, n, v, mix(0.10, 0.02, inside), 0.0) * f * (uEyeTop > 0.0 ? smoothstep(0.10, 0.55, occ) * 1.3 : mix(0.55, 1.5, smoothstep(0.40, 0.05, up)));
+  float tear = uEyeTop > 0.0 ? 0.0 : smoothstep(0.045, 0.0, abs(up + 0.335)) * smoothstep(0.75, 0.4, abs(l.x)); c += reflectLight(vW, normalize(g + uUp * 0.9), v, 0.08, 0.0) * 0.10 * tear; // the wet line along the lower lid
   oC = vec4(c, 1.0);
 }`;
 
 /** Spectacle lenses: only what they mirror, over what is behind them. */
 export const GLASS = LIGHT + `
-in vec3 vW, vN; out vec4 oC;
-void main() { vec3 v = normalize(uEye - vW), n = normalize(vN); if (dot(n, v) < 0.0) n = -n; float nv = clamp(dot(n, v), 0.02, 1.0), f = 0.075 + 0.925 * pow(1.0 - nv, 5.0);
+in vec3 vW, vN; out vec4 oC; uniform float uTear;
+void main() { if (uTear > 0.5) { vec3 w = normalize(uEye - vW), m = normalize(vN); if (dot(m, w) < 0.0) m = -m; float k = clamp(dot(m, w), 0.02, 1.0), e = 0.03 + 0.97 * pow(1.0 - k, 5.0); oC = vec4(reflectLight(vW, m, w, 0.05, 0.0) * e * 0.8, e * 0.35); return; } // the wet line between lid and eye
+  vec3 v = normalize(uEye - vW), n = normalize(vN); if (dot(n, v) < 0.0) n = -n; float nv = clamp(dot(n, v), 0.02, 1.0), f = 0.075 + 0.925 * pow(1.0 - nv, 5.0);
   oC = vec4(reflectLight(vW, n, v, 0.02, 0.0) * f * vec3(0.75, 1.0, 0.92), 0.05 + 0.5 * f); }`;
 
 /** Hair, brows, lashes: each strand a ribbon that always faces the eye, its points read from a table. */
 export const HAIR_V = `
-uniform highp usampler2D uPts; uniform sampler2D uRootLight; uniform mat4 uVP; uniform vec3 uLo, uExt, uEye; uniform float uWidth, uTopL, uPx, uGrey; uniform int uK, uW; uniform vec3 uHeadMove; uniform mat4 uHeadTurn;
-out vec3 vW, vT; out vec3 vL; out float vA, vR, vSide, vAl;
-vec3 pt(int s, int k) { int i = s * uK + k; return uLo + vec3(texelFetch(uPts, ivec2(i % uW, i / uW), 0).xyz) / 65535.0 * uExt; }
+uniform highp usampler2D uPts, uShutPts; uniform float uClose; uniform sampler2D uRootLight; uniform mat4 uVP; uniform vec3 uLo, uExt, uEye; uniform float uWidth, uTopL, uPx, uGrey; uniform int uK, uW; uniform vec3 uHeadMove; uniform mat4 uHeadTurn; uniform vec3 uSkull; uniform float uHasSkull;
+out vec3 vN; out vec3 vW, vT; out vec3 vL; out float vA, vR, vSide, vAl;
+vec3 pt(int s, int k) { int i = s * uK + k; ivec2 c = ivec2(i % uW, i / uW); vec3 q = vec3(texelFetch(uPts, c, 0).xyz); if (uClose > 0.0) q = mix(q, vec3(texelFetch(uShutPts, c, 0).xyz), uClose); return uLo + q / 65535.0 * uExt; }
 void main() {
   int k = gl_VertexID / 2, s = gl_InstanceID; float side = float(gl_VertexID % 2) * 2.0 - 1.0;
   vec3 p = pt(s, k), a = pt(s, max(k - 1, 0)), b = pt(s, min(k + 1, uK - 1)), t = normalize(b - a + 1e-7);
   p = (uHeadTurn * vec4(p, 1.0)).xyz; t = mat3(uHeadTurn) * t;
   vec3 v = normalize(uEye - p), x = normalize(cross(t, v));
-  float u = float(k) / float(uK - 1), w = uWidth * 0.5 * (1.0 - 0.75 * u * u);
+  float u = float(k) / float(uK - 1), own = float(texelFetch(uPts, ivec2((s * uK + k) % uW, (s * uK + k) / uW), 0).w) / 65535.0 * 1.1, w = uWidth * 0.5 * (own > 0.0 ? own * mix(0.55, 1.0, smoothstep(0.0, 0.3, u)) : 1.0) * (1.0 - 0.75 * u * u);
   vec4 c = uVP * vec4(p, 1.0); float px = c.w * uPx; // one picture element here, in metres
   float ww = max(w, px * 0.75); vAl = clamp(w / ww, 0.0, 1.0);
-  p += x * side * ww; vW = p; vT = t; vA = u; vSide = side;
+  vN = uHasSkull > 0.5 ? normalize(p - (uHeadTurn * vec4(uSkull, 1.0)).xyz) : vec3(0.0); p += x * side * ww; vW = p; vT = t; vA = u; vSide = side;
   uint h = uint(s) * 2654435761u; vR = float(h >> 8) / 16777216.0;
   vec3 l = texelFetch(uRootLight, ivec2(s % uW, s / uW), 0).rgb; vL = l * l * uTopL;
   gl_Position = uVP * vec4(p, 1.0);
 }`;
 export const HAIR_F = LIGHT + `
-in vec3 vW, vT; in vec3 vL; in float vA, vR, vSide, vAl; out vec4 oC; uniform vec3 uCol; uniform float uGrey;
+in vec3 vN; in vec3 vW, vT; in vec3 vL; in float vA, vR, vSide, vAl; out vec4 oC; uniform vec3 uCol; uniform float uGrey;
 void main() {
-  vec3 v = normalize(uEye - vW), t = normalize(vT); float r2 = fract(vR * 57.31);
-  vec3 col = vR < uGrey ? vec3(0.13, 0.125, 0.118) * (0.6 + 0.6 * r2) : uCol * (0.7 + 0.7 * r2) * mix(vec3(1.0), vec3(1.22, 1.02, 0.88), r2);
-  // the strand mirrors a cone of the room: along its lit side and a shifted, coloured second one
-  vec3 nb = normalize(v - t * dot(v, t)), side = normalize(cross(t, nb)); vec3 n = normalize(nb + side * vSide * 0.7);
-  vec3 n1 = normalize(n - t * 0.06), n2 = normalize(n + t * 0.13);
-  float ao = mix(0.40, 1.0, smoothstep(0.0, 0.55, vA));
-  vec3 d = col * vL * 1.25 * ao;
-  vec3 s1 = reflectLight(vW, n1, v, 0.42, 0.0) * 0.026, s2 = reflectLight(vW, n2, v, 0.62, 0.0) * 0.13 * sqrt(col + 0.002);
-  float dark = clamp(uCol.g * 110.0, 0.2, 1.0); s1 *= dark; s2 *= dark; // lashes are too fine and too few to shine
-  float fr = 1.0 + 3.0 * pow(1.0 - abs(dot(n, v)), 4.0);
-  vec3 c = d + (s1 * fr + s2) * ao * clamp(lum(vL) / max(lum(skyLight(nb)), 0.01), 0.15, 1.3);
-  float e = 1.0 - smoothstep(0.75, 1.0, vA) * 0.65;
-  oC = vec4(c, vAl * e);
+  vec3 v = normalize(uEye - vW), t = normalize(vT); float r2 = fract(vR * 57.31), r3 = fract(vR * 213.7);
+  vec3 col = vR < uGrey ? vec3(0.085, 0.081, 0.076) * (0.5 + 0.7 * r2) : uCol * (0.6 + 0.8 * r2) * mix(vec3(1.0), vec3(1.25, 1.02, 0.86), r2);
+  vec3 nb = normalize(v - t * dot(v, t)), side = normalize(cross(t, nb)); float lies = length(vN);
+  // the mat it lies in lets light reach it from outside only: the side of the strand that answers is the one turned out of the head
+  vec3 no = lies > 0.5 ? normalize(vN - t * dot(vN, t) + nb * 0.35) : nb; vec3 n = normalize(no + side * vSide * 0.55 + side * (r3 - 0.5) * 0.5);
+  // it mirrors a cone of the room: a plain streak near the root's side, and a second, coloured and wider, nearer the tip
+  float tilt = (r2 - 0.5) * 0.16; vec3 n1 = normalize(n - t * (0.07 + tilt)), n2 = normalize(n + t * (0.15 + tilt));
+  float ao = mix(0.30, 1.0, smoothstep(0.0, 0.5, vA)) * (0.55 + 0.45 * r3);
+  vec3 d = col * vL * 1.15 * ao;
+  float face = lies > 0.5 ? smoothstep(-0.15, 0.5, dot(vN, v)) * 0.75 + 0.25 : 1.0;
+  vec3 s1 = reflectLight(vW, n1, v, 0.30, 0.0) * 0.030, s2 = reflectLight(vW, n2, v, 0.55, 0.0) * 0.16 * sqrt(col + 0.001);
+  float dark = uCol.g < 0.0045 ? 0.08 : clamp(uCol.g * 110.0, 0.2, 1.0); s1 *= dark; s2 *= dark; // lashes are too fine and too few to shine
+  float fr = 1.0 + 2.2 * pow(1.0 - abs(dot(n, v)), 4.0);
+  vec3 c = d + (s1 * fr + s2) * ao * face * clamp(lum(vL) / max(lum(skyLight(no)), 0.01), 0.10, 1.2);
+  float e = 1.0 - smoothstep(0.72, 1.0, vA) * 0.7, a = vAl * e;
+  // strands over each other must add up: each lets a different part of its pixels through
+  oC = vec4(c, a > 0.98 || lies < 0.5 ? a : clamp((a - hash(gl_FragCoord.xy + vR * 311.0)) * 1.3 + 0.5, 0.0, 1.0));
 }`;
 
 export const DEPTH_F = `void main() {}`;
@@ -219,11 +228,11 @@ float far(vec2 u) { float z = texture(uD, u).r * 2.0 - 1.0; return 2.0 * uClip.x
 void main() {
   vec3 c = texture(uT, vU).rgb;
   if (uAper > 0.0) { float z = far(vU), coc = clamp(uAper * abs(z - uFocus) / z, 0.0, 14.0); vec3 s = c; float w = 1.0, a = hash(gl_FragCoord.xy) * 6.283; vec2 e = vec2(cos(a), sin(a));
-    if (coc > 0.6) for (int i = 0; i < 20; i++) { float r = sqrt((float(i) + 0.5) / 20.0) * coc; e = vec2(e.x * -0.737 - e.y * 0.676, e.x * 0.676 + e.y * -0.737); vec2 q = vU + e * r * uE; float zz = far(q), k = zz < z - 0.03 ? clamp(uAper * abs(zz - uFocus) / zz / max(r, 1.0), 0.0, 1.0) : 1.0; s += min(texture(uT, q).rgb, vec3(8.0)) * k; w += k; } c = s / w; }
+    if (coc > 0.6) for (int i = 0; i < 20; i++) { float r = sqrt((float(i) + 0.5) / 20.0) * coc; e = vec2(e.x * -0.737 - e.y * 0.676, e.x * 0.676 + e.y * -0.737); vec2 q = vU + e * r * uE; float zz = far(q), k = zz < z - 0.03 ? clamp(uAper * abs(zz - uFocus) / zz / max(r, 1.0), 0.0, 1.0) : 1.0; s += min(texture(uT, q).rgb, vec3(8.0)) * k; w += k; } c = s / w; if (coc < 1.5) { vec3 m = (texture(uT, vU + vec2(uE.x, 0.0)).rgb + texture(uT, vU - vec2(uE.x, 0.0)).rgb + texture(uT, vU + vec2(0.0, uE.y)).rgb + texture(uT, vU - vec2(0.0, uE.y)).rgb) * 0.25; c = max(c + (c - m) * uSharp * smoothstep(1.5, 0.4, coc) / (1.0 + 2.0 * c), 0.0); } }
   else { vec3 m = (texture(uT, vU + vec2(uE.x, 0.0)).rgb + texture(uT, vU - vec2(uE.x, 0.0)).rgb + texture(uT, vU + vec2(0.0, uE.y)).rgb + texture(uT, vU - vec2(0.0, uE.y)).rgb) * 0.25; c = max(c + (c - m) * uSharp / (1.0 + 2.0 * c), 0.0); }
   c += texture(uB, vU).rgb * uBloom;
   vec2 q = (vU - 0.5) * vec2(1.0, 0.9); c *= 1.0 - uVig * dot(q, q) * 1.6;
-  c = agx(c * uExp * 1.16 * uWB); c = pow(clamp(c, 0.0, 1.0), vec3(1.22)); c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.12);
+  c = agx(c * uExp * 1.06 * uWB); c = pow(clamp(c, 0.0, 1.0), vec3(1.42)); c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.08);
   c = clamp(c, 0.0, 1.0);
   oC = vec4(c + (hash(gl_FragCoord.xy + fract(uTime) * 61.7) - 0.5) / 160.0, 1.0);
 }`;

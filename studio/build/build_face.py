@@ -4,6 +4,8 @@ import sys, time, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from figure import *
 from bakery import *
+from crown import Crown
+import folk
 
 who, out = sys.argv[1], sys.argv[2]
 q = float(sys.argv[3]) if len(sys.argv) > 3 else 1
@@ -13,21 +15,17 @@ CACHE = os.environ.get("CACHE", "/tmp/cache")
 os.makedirs(CACHE, exist_ok=True)
 sz = lambda n: max(256, int(n * min(1, q)) // 64 * 64)
 reset()
+folk.INSIDE = True
 F = Figure(who, "seated", 2)
 p = F.p
-opened = {"expression/units/asian/mouth-open": 1.35, "expression/units/asian/mouth-depression": .15, "mouth/mouth-scale-horiz-incr": .9}
-for n, k in opened.items():
-    i, x = target(n)
-    p.dm[i] += x * k
+n0 = p.n0
+open_ = p.moved("jawOpen", k=.74) + p.moved("mouthLowerDown_L", "mouthLowerDown_R", k=.45) + p.moved("mouthUpperUp_L", "mouthUpperUp_R", k=.22) + p.moved("mouthStretch_L", "mouthStretch_R", k=.20)
+p.dm[n0:] += open_
 F.q = seated(p.dm)
 F.posed = to_b(F.q.apply()) + F.shift
 F.keys = {}
-# the inside of the mouth stays inside the cheeks when it opens
-inn = np.setdiff1d(p.f[p.part == 4], p.f[p.part == 0])
-F.posed[inn, 0] *= .72
-inside_ = F.posed[inn].copy()
-# the ring of vertices where the lips' skin meets the inside of the mouth
-rim = np.intersect1d(p.f[p.part == 4], p.f[p.part == 0])
+# the ring where the lips meet the inside of the mouth
+rim = n0 + p.scan.rim(what="lips")
 R_ = F.posed[rim]
 mid = R_[np.abs(R_[:, 0]) < .010]
 zm = (mid[:, 2].max() + mid[:, 2].min()) / 2
@@ -46,11 +44,12 @@ was = F.carry(base_)
 F.q.turn("neck01", [1, 0, 0], -5).turn("neck03", [1, 0, 0], -7).turn("head", [1, 0, 0], -9)
 F.M = F.q.mats()
 F.posed = to_b(F.q.apply()) + F.shift
-F.posed[inn] = 0
 now = F.carry(base_)
 Rt = (now[1:] - now[0]).T @ np.linalg.inv((was[1:] - was[0]).T)
 back = lambda v: (np.asarray(v) - was[0]) @ Rt.T + now[0]
-F.posed[inn] = back(inside_)
+d_ = np.zeros_like(p.dm)
+d_[n0:] = p.moved("eyeBlink_L", "eyeBlink_R")
+F.key("blink", d_)
 say("tilt", round(float(np.degrees(np.arccos((np.trace(Rt) - 1) / 2))), 1))
 m = F.whole()
 HW = float(np.clip(wide * 1.02, .0205, .0240))
@@ -128,8 +127,7 @@ def facing(v, f):
 
 
 S1 = sz(2048)
-b1 = f"{CACHE}/{who}_mouth{S1}"
-p.o["skin"] = {**p.o["skin"], "lipblood": .80, "beard": p.o["skin"]["beard"] * .6, "rim": p.rest[np.intersect1d(p.f[p.part == 4], p.f[p.part == 0])]}
+b1 = f"{CACHE}/{who}_head{S1}"
 if not os.path.exists(b1 + "_col.png"):
     p.paint_head(S1, b1)
 S2 = sz(1024)
@@ -139,13 +137,11 @@ if not os.path.exists(b2 + "_col.png"):
 if "paint" in sys.argv:
     sys.exit()
 say("painted")
-hm, bm_ = skin_material("skin_head", b1), skin_material("skin_body", b2)
+bm_ = skin_material("skin_body", b2)
 part, r = m["part"], m["rest"][m["f"]].mean(1)
 nz = to_b(p.jo["neck01"][0])[2]
-head_o, head_a = F.cut(np.isin(part, [0, 5]), "head", hm)
+crown = Crown(F, b1, full=False)
 neck_o, neck_a = F.cut((part == 1) & (r[:, 2] > nz - .12) & (np.abs(r[:, 0]) < .20), "neck", bm_)
-mm = material("mouth", col=(.34, .055, .05), rough=.2, sss=.002)
-mouth_o, mouth_a = F.cut(part == 4, "mouth", mm)
 tm = material("tongue", col=(.42, .16, .15), rough=.35, sss=.0025)
 T = {}
 for nm, k in (("tongue", {}), ("under", dict(lifted=True))):
@@ -162,29 +158,11 @@ for nm, k in (("tongue", {}), ("under", dict(lifted=True))):
     fuv[w_, :, 0] = np.where(fuv[w_, :, 0] < .5, fuv[w_, :, 0] + 112 / 113, fuv[w_, :, 0])
     o = raw(nm, v, f, fuv, tm)
     T[nm] = dict(o=o, v=v, f=f, n=n, uv=uv, lm=lm, fuv=fuv, top=top, k=k)
-# teeth: two arches of rounded crowns
-en = material("enamel", col=(.74, .67, .56), rough=.16, coat=.5, sss=.001)
-gum = material("gum", col=(.42, .10, .09), rough=.25)
-teeth = []
-ty = front + .0135
-for sgn, z0, hh, ws in ((1, gap[0] + .0030, .0098, (8.6, 6.8, 7.6, 6.6)),):
-    R_a = .0225 if sgn > 0 else .0185
-    for sx in (-1, 1):
-        s_ = 0.0
-        for w_ in ws:
-            c_ = s_ + w_ / 2000
-            s_ += w_ / 1000
-            th = c_ / R_a
-            x_, y_ = R_a * math.sin(min(th, 1.45)), .031 * (1 - math.cos(min(th, 1.45)))
-            teeth.append(lathe([(0, -hh * .5), (w_ / 2000 * .80, -hh * .47), (w_ / 2000 * .96, -hh * .30), (w_ / 2000, 0), (w_ / 2000 * .88, hh * .45), (0, hh * .6)], en, (0, 0, 0), 20))
-            o = teeth[-1]
-            o.matrix_world = Matrix.Translation((sx * x_, ty + y_, z0)) @ Euler((0, 0, sx * min(th, 1.45))).to_matrix().to_4x4() @ Matrix.Diagonal((1, .62, sgn * 1.0, 1))
-    teeth.append(tube([(R_a * math.sin(t), ty + .0022 + .031 * (1 - math.cos(t)), z0 + sgn * .0078) for t in np.linspace(-1.12, 1.12, 30)], .0050, gum, 10))
-teeth = join(teeth, "teeth")
-teeth.data.transform(teeth.matrix_world)
-teeth.matrix_world = Matrix(np.block([[Rt, (now[0] - Rt @ was[0])[:, None]], [np.zeros((1, 3)), np.ones((1, 1))]]).tolist())
-teeth.data.transform(teeth.matrix_world)
-teeth.matrix_world = Matrix.Identity(4)
+# teeth and gums, from the scan model
+en = material("enamel", col=(.62, .54, .42), rough=.16, coat=.5, sss=.001)
+gum = material("gum", col=(.40, .115, .10), rough=.25, sss=.0015)
+teeth_o, teeth_a = F.cut(part == 7, "teeth", en)
+gums_o, gums_a = F.cut(part == 8, "gums", gum)
 _, front, cz = back([0, front, cz])
 Ct = back(C)
 bpy.context.view_layer.update()
@@ -211,21 +189,21 @@ if "look" in sys.argv:
     sys.exit()
 P = Pack(out)
 hide("under")
-P2 = light(head_o, sz(1024), int(48 * min(q, 1) + 6), "uv")
+P2 = light(crown.pieces["head"][0], sz(768), int(22 * min(q, 1) + 6), "uv")
 top2 = save_light(P2, f"{out}/head2.webp", 92)
 hide("tongue")
-Lt = {nm: light(o, sz(size), int(sp * min(q, 1) + 6), "uv") for nm, o, size, sp in (("head", head_o, 1024, 64), ("neck", neck_o, 512, 32))}
-Lt["head"], Lt["neck"] = knit((Lt["head"], head_a), (Lt["neck"], neck_a))
-for nm, o, ar, size, sp in (("head", head_o, head_a, 1024, 64), ("neck", neck_o, neck_a, 512, 32)):
-    a = Lt[nm]
-    P.mesh(nm, ar["v"], ar["n"], ar["idx"], ar["uv"], ar["uv"], [dict(mat=nm, start=0, count=int(ar["idx"].size))], None, kind="skin", sheet=nm, top=save_light(a, f"{out}/{nm}.webp", 92))
-    say("lit", nm)
-light_map(teeth, .01)
-P.add(teeth, "teeth", kind="cloth", top=save_light(light(teeth, 512, int(48 * min(q, 1) + 6), margin=3), f"{out}/teeth.webp"))
-P.mesh("mouth", mouth_a["v"], mouth_a["n"], mouth_a["idx"], mouth_a["uv"], None, None, None, kind="mouth")
+Lt = crown.light(sz(1024), int(30 * min(q, 1) + 6))
+Lt["head"], Lt["nape"] = knit((Lt["head"], crown.pieces["head"][1]), (Lt["nape"], crown.pieces["nape"][1]))
+Lt["neck"] = light(neck_o, sz(512), int(32 * min(q, 1) + 6), "uv")
+P.mesh("neck", neck_a["v"], neck_a["n"], neck_a["idx"], neck_a["uv"], neck_a["uv"], [dict(mat="neck", start=0, count=int(neck_a["idx"].size))], None, kind="skin", sheet="neck", top=save_light(Lt["neck"], f"{out}/neck.webp", 92))
+for nm, o, ar in (("teeth", teeth_o, teeth_a), ("gums", gums_o, gums_a)):
+    a = light(o, 512, int(48 * min(q, 1) + 6), "uv", 3)
+    P.mesh(nm, ar["v"], ar["n"], ar["idx"], ar["uv"], ar["uv"], [dict(mat="enamel" if nm == "teeth" else "gum", start=0, count=int(ar["idx"].size))], None, kind="cloth", sheet=nm, top=save_light(a, f"{out}/{nm}.webp"))
+P.mats["enamel"], P.mats["gum"] = MATS["enamel"][1], MATS["gum"][1]
+say("lit skin and teeth")
 for nm, t in T.items():
     hide(nm)
-    a = light(t["o"], 384, int(96 * min(q, 1) + 8), "uv", 4)
+    a = light(t["o"], 384, int(56 * min(q, 1) + 8), "uv", 4)
     f = t["f"]
     morphs = {}
     if nm == "tongue":
@@ -241,8 +219,9 @@ for nm, t in T.items():
     P.mesh(nm, t["v"][vi], t["n"][vi], idx, uv, t["fuv"].reshape(-1, 2)[first], None, {k: d[vi] for k, d in morphs.items()}, kind="tongue", sheet=nm, top=save_light(a, f"{out}/{nm}.webp", 93))
     say("lit", nm)
 hide("none")
-a = panorama((0, front - .06, cz), 512, int(64 * min(q, 1) + 16), [head_o, neck_o, mouth_o, teeth])
+a = panorama((0, front - .06, cz), 512, int(64 * min(q, 1) + 16), crown.objects() + [neck_o, teeth_o, gums_o])
+packed = crown.pack(P, out, Lt, int(16 * min(q, 1) + 8))
 sh_, sh9 = prefilter(a)
 [x.update(sheet2="head2", top2=top2) for x in P.meshes if x["name"] == "head"]
-P.save(who=who, env=dict(top=save_light(sh_, f"{out}/env.webp", 92, 30), at=[0, front - .06, cz], box=[[-1, front - 1, cz - 1], [1, front + 1, cz + 1]], sh=sh9.tolist()), mouth=dict(front=front, gap=gap, half=wide, tongue=Ct.tolist(), long=[float(path(0., k)[2] * 1000) for k in (False, True)]), skin=dict(head=os.path.basename(b1), neck=os.path.basename(b2)))
+P.save(who=who, **packed, env=dict(top=save_light(sh_, f"{out}/env.webp", 92, 30), at=[0, front - .06, cz], box=[[-1, front - 1, cz - 1], [1, front + 1, cz + 1]], sh=sh9.tolist()), mouth=dict(front=front, gap=gap, half=wide, tongue=Ct.tolist(), long=[float(path(0., k)[2] * 1000) for k in (False, True)]), skin=dict(**crown.names(), neck=os.path.basename(b2)))
 say("packed")

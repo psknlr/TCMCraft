@@ -6,6 +6,7 @@ from figure import *
 from rooms import *
 from bakery import *
 from back import Back
+from crown import Crown
 
 out = sys.argv[1]
 q = float(sys.argv[2]) if len(sys.argv) > 2 else 1
@@ -89,19 +90,13 @@ a.thickness, a.offset = .0014, 1
 a = sh.modifiers.new("u", "SUBSURF")
 a.levels = a.render_levels = 1
 cloth = join([sh], "cloth")
-hm, bm_ = skin_material("skin_head", b1), skin_material("skin_body", b2)
+bm_ = skin_material("skin_body", b2)
 part = m["part"]
-hd = np.isin(part, [0, 5])
-head_o, head_a = F.cut(hd, "head", hm)
+crown = Crown(F, b1, full=False)
 r = m["rest"][m["f"]].mean(1)
 hip, kz = O.J["upperleg01.L"][0][2], O.J["lowerleg01.L"][0][2]
 under = (part == 1) & (r[:, 2] < hip - .10) & (r[:, 2] > kz + .24) & (m["mask"][m["f"], p.names.index("arm")].mean(1) < .1)
 body_o, body_a = F.cut(np.isin(part, [1, 2, 3]) & ~under, "body", bm_)
-st = p.strands()
-hc = p.o["hair_colour"]
-nm, S, w = [x for x in st if x[0] == "hair"][0]
-S = F.carry(S)
-hair_o = curves("hair", S, w * 1.3, hc)
 say("built", len(body_a["v"]))
 if "look" in sys.argv:
     for k, (a_, n_) in B.points.items():
@@ -128,42 +123,14 @@ P = Pack(out)
 light_map(cloth, .006, 80)
 P.add(cloth, None, vl=at_corners(cloth, light(cloth, sz(640), int(40 * min(q, 1) + 4), margin=4)), kind="cloth")
 say("lit cloth")
-Lt = {n_: light(o, sz(size), int(sp * min(q, 1) + 6), "uv") for n_, o, size, sp in (("body", body_o, 1536, 64), ("head", head_o, 512, 48))}
-Lt["head"], Lt["body"] = knit((Lt["head"], head_a), (Lt["body"], body_a))
-for nm2, o, ar, size, sp in (("body", body_o, body_a, 1536, 64), ("head", head_o, head_a, 512, 48)):
+Lt = {n_: light(o, sz(size), int(sp * min(q, 1) + 6), "uv") for n_, o, size, sp in (("body", body_o, 1536, 64),)}
+Lt |= crown.light(sz(512), int(32 * min(q, 1) + 6))
+Lt["head"], Lt["nape"] = knit((Lt["head"], crown.pieces["head"][1]), (Lt["nape"], crown.pieces["nape"][1]))
+for nm2, o, ar, size, sp in (("body", body_o, body_a, 1536, 64),):
     a = Lt[nm2]
     P.mesh(nm2, ar["v"], ar["n"], ar["idx"], ar["uv"], ar["uv"], [dict(mat=nm2, start=0, count=int(ar["idx"].size))], ar["d"], kind="skin", sheet=nm2, top=save_light(a, f"{out}/{nm2}.webp", 92))
     say("lit", nm2)
-# hair: lit by a shell off the scalp
-hair_o.hide_render = head_o.hide_render = True
-shv = m["v"] + m["n"] * .012
-f0 = m["f"][hd]
-u0, i0 = np.unique(f0, return_inverse=True)
-shell_o = raw("shell", shv[u0], i0.reshape(-1, 4), m["uv"][hd], material("shell", col=(.8, .8, .8), rough=1))
-a = light(shell_o, 256, int(48 * min(q, 1) + 8), "uv", 8)
-_, i = cKDTree(shv[f0].mean(1)).query(S[:, S.shape[1] // 2])
-uvc = m["uv"][hd].mean(1)
-x, y = (uvc[i, 0] * 255).astype(int), ((1 - uvc[i, 1]) * 255).astype(int)
-c = a[y.clip(0, 255), x.clip(0, 255)]
-o_ = np.random.default_rng(1).permutation(len(S))
-S, c = S[o_], c[o_]
-lo, hi = S.reshape(-1, 3).min(0), S.reshape(-1, 3).max(0)
-q4 = np.zeros((S.shape[0], S.shape[1], 4), np.uint16)
-q4[..., :3] = np.round((S - lo) / (hi - lo) * 65535)
-ct = float(np.percentile(c, 99.5))
-hair = dict(hair=dict(n=len(S), k=S.shape[1], width=w, lo=lo.tolist(), ext=(hi - lo).tolist(), pts=P.put(q4), light=P.put((np.sqrt(np.clip(c / ct, 0, 1)) * 255).astype(np.uint8)), top=ct, colour=list(hc), grey=p.o["grey"]))
-ht = cKDTree(shv[f0].mean(1))
-cv_, cn_, ct_ = p.hair_cap()
-cu = ht.query(F.carry(cv_))[1]
-cv2 = F.carry(cv_)
-cn2 = np.zeros_like(cv2)
-fn_ = np.cross(cv2[ct_[:, 1]] - cv2[ct_[:, 0]], cv2[ct_[:, 2]] - cv2[ct_[:, 0]])
-for k_ in range(3):
-    np.add.at(cn2, ct_[:, k_], fn_)
-cn2 /= np.linalg.norm(cn2, axis=1, keepdims=True) + 1e-12
-cl_ = a[((1 - uvc[cu, 1]) * 255).astype(int).clip(0, 255), (uvc[cu, 0] * 255).astype(int).clip(0, 255)]
-P.mats["hair_cap"] = dict(tint=[float(x) * .8 for x in hc], rough=.8)
-P.mesh("hair_cap", cv2, cn2, ct_.reshape(-1), None, None, [dict(mat="hair_cap", start=0, count=int(ct_.size))], vl=cl_ * .5, kind="cap")
+packed = crown.pack(P, out, Lt, int(16 * min(q, 1) + 8))
 # ---- what lies beneath, unlit: drawn only when the learner looks through the skin
 for n, (v, f) in B.parts.items():
     pv = B.posed[n]
@@ -177,5 +144,5 @@ P.mats["bone"], P.mats["kidney"] = dict(tint=[.72, .64, .48], rough=.5), dict(ti
 marks = {k: dict(at=a_.tolist(), n=n_.tolist(), deep=B.deep[k].tolist()) for k, (a_, n_) in B.skin.items()}
 points = {k: dict(at=a_.tolist(), n=n_.tolist()) for k, (a_, n_) in B.points.items()}
 kid = {s: B.posed["kidney." + s] for s in "LR"}
-n = P.save(who="tan", hair=hair, marks=marks, points=points, cun=B.cun, fitted=p.fitted, skin=dict(head=os.path.basename(b1), body=os.path.basename(b2)))
+n = P.save(who="tan", **packed, marks=marks, points=points, cun=B.cun, fitted=p.fitted, skin=dict(**crown.names(), body=os.path.basename(b2)))
 say("packed", n)

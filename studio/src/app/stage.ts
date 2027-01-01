@@ -76,7 +76,8 @@ export class Stage {
     this.r.cam = this.cam(n);
     // breathing 14 a minute, a blink every few seconds
     const p = this.r.person, b = (this.time * 14) / 60; p.breath = this.still ? 0.3 : 0.5 - 0.5 * Math.cos(2 * Math.PI * (b % 1) ** 0.85);
-    const c = (this.time % 3.9) / 0.26, c2 = ((this.time + 1.7) % 9.3) / 0.24; p.blink = this.still ? 0 : Math.max(c < 1 ? Math.sin(Math.PI * c) : 0, c2 < 1 ? Math.sin(Math.PI * c2) : 0);
+    const shut = (s: number): number => s < 0.085 ? ease(s / 0.085) : s < 0.12 ? 1 : s < 0.34 ? 1 - ease((s - 0.12) / 0.22) : 0; // lids fall fast and lift slowly
+    p.blink = this.still ? 0 : Math.max(shut(this.time % 3.9), shut((this.time + 1.7) % 9.3));
     this.station?.tick?.(dt, this.time);
     if (this.canvas.width) { this.resize(); this.r.draw(this.time); }
     this.onframe?.(this.frameMs);
@@ -114,6 +115,9 @@ export class Stage {
   slide(d: V3): void { const v = this.view; for (let i = 0; i < 3; i++) v.at[i] += d[i]; }
   dispose(): void { this.gone = true; cancelAnimationFrame(this.raf); this.station?.end?.(); this.off.forEach((f) => f()); this.gl.getExtension("WEBGL_lose_context")?.loseContext(); }
 }
+const ease = (x: number): number => x * x * (3 - 2 * x);
+/** Living eyes never rest on one point: small jumps a few times a second, in radians. */
+export function flicker(t: number): [number, number] { const i = Math.floor(t * 2.3), r = (n: number): number => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s) - 0.5; }; return [r(i) * 0.035, r(i + 97) * 0.022]; }
 /** A hand's place: z out of the skin, fingers pointing along `y` as nearly as the skin allows; `left` mirrors it. */
 export function hold(p: V3, n: V3, y: V3, left = false, lift = 0): M4 { const z = unit(n), x0 = cross(y, z), x = unit(len(x0) < 1e-4 ? [1, 0, 0] : x0), Y = cross(z, x), q = mad(p, z, lift); return frame(left ? [-x[0], -x[1], -x[2]] : x, Y, z, q); }
 export { sub };

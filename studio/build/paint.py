@@ -409,7 +409,7 @@ def body(s, o, jo, face=None):
         sites = pts[r.integers(0, len(pts), n)]
         d, i = cells(P, sites, 1)
         rr = rad * (0.6 + 0.8 * r.random(n))[i]
-        mel = mel + k * (0.5 + r.random(n))[i] * smooth(1.25, 0.7, d / rr) * (1 - palm) * (1 - hand * (1 - .7 * o["age"]) * (rad > .001))
+        mel = mel + k * o.get("moles", 1) * (0.5 + r.random(n))[i] * smooth(1.25, 0.7, d / rr) * (1 - palm) * (1 - hand * (1 - .7 * o["age"]) * (rad > .001))
     for c, rad, k in o.get("spots", []):
         d = np.linalg.norm(P - L(c), axis=-1)
         mel = mel + k * smooth(1.25, 0.75, d / rad * (1 + 0.25 * fbm(P, 500, 2, sd + 8)))

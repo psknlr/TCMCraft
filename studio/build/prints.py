@@ -143,7 +143,47 @@ def view(out):
     im.filter(ImageFilter.GaussianBlur(9)).save(out + "/view.png")
 
 
+def lobby_signs(out):
+    """The waiting hall's signs, in the words the case pack uses for its rooms."""
+    red = (139, 46, 46)
+    def sign(name, w, h, zh, en, big, small, bar=False):
+        im = Image.new("RGB", (w, h), (246, 243, 236))
+        d = ImageDraw.Draw(im)
+        d.rectangle((0, 0, w, 10), fill=red)
+        d.rectangle((0, h - 10, w, h), fill=red)
+        if bar:
+            centred(d, (w / 2, h * .36), zh, F(BOLD, big), red)
+            centred(d, (w / 2, h * .74), en, F(SANS, small), (60, 52, 48))
+        else:
+            d.text((h * .28, h * .5), zh, font=F(BOLD, big), fill=red, anchor="lm")
+            d.text((w - h * .28, h * .5), en, font=F(SANS, small), fill=(60, 52, 48), anchor="rm")
+        im.save(f"{out}/{name}.png")
+    sign("sign_hall", 1600, 360, "挂号 · 候诊", "Registration · Waiting", 150, 74, True)
+    sign("sign_room1", 900, 200, "诊室 1", "Room 1", 96, 66)
+    sign("sign_room2", 900, 200, "诊室 2", "Room 2", 96, 66)
+    sign("sign_treat", 900, 200, "治疗室", "Treatment", 96, 66)
+    sign("sign_herbs", 900, 200, "中药房", "Dispensary", 96, 66)
+    w, h = 720, 1200
+    im = Image.new("RGB", (w, h), (236, 242, 239))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, w, 150), fill=(22, 82, 74))
+    centred(d, (w / 2, 54), "自助问诊", F(BOLD, 54), (245, 248, 246))
+    centred(d, (w / 2, 112), "Self-service intake", F(SANS, 32), (205, 225, 219))
+    for i, (z, e, on) in enumerate((("填写问卷", "Questionnaire", 1), ("舌象拍照", "Tongue photo", 1), ("到前台挂号", "Register at the desk", 0))):
+        y = 220 + i * 128
+        d.rounded_rectangle((50, y, w - 50, y + 106), 16, fill=(255, 255, 255), outline=(190, 206, 200), width=3)
+        d.ellipse((76, y + 29, 124, y + 77), fill=(22, 120, 96) if on else (170, 182, 178))
+        centred(d, (100, y + 53), str(i + 1), F(BOLD, 30), (255, 255, 255))
+        d.text((150, y + 18), z, font=F(BOLD, 36), fill=(26, 40, 38))
+        d.text((150, y + 64), e, font=F(SANS, 26), fill=(90, 104, 100))
+    d.rounded_rectangle((110, 640, w - 110, 1100), 30, fill=(24, 30, 32))
+    d.ellipse((220, 690, w - 220, 1050), outline=(235, 205, 130), width=7)
+    centred(d, (w / 2, 870), "请对准舌头", F(SANS, 36), (235, 238, 236))
+    centred(d, (w / 2, 918), "Line up the tongue", F(SANS, 26), (190, 198, 196))
+    im.save(out + "/kiosk.png")
+
+
 if __name__ == "__main__":
     o = sys.argv[1]
     os.makedirs(o, exist_ok=True)
-    labels(o), scroll(o), form(o), screen(o), bookspines(o), card(o, PATCH), view(o)
+    labels(o), scroll(o), form(o), screen(o), bookspines(o), card(o, PATCH), view(o), lobby_signs(o)

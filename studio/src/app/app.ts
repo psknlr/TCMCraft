@@ -2,6 +2,7 @@
 import { Stage } from "./stage.ts";
 import { choice, h, type Lang, T } from "./ui.ts";
 import type { Desk, Work } from "./kit.ts";
+import { HallWork } from "./hall.ts";
 import { LookWork } from "./look.ts";
 import { TongueWork } from "./tongue.ts";
 import { PulseWork } from "./pulse.ts";
@@ -10,8 +11,9 @@ import { DispenseWork } from "./dispense.ts";
 import { CASES } from "../data/facts.ts";
 import type { CaseFacts, Exam, Two } from "../data/types.ts";
 
-export type Place = "look" | "tongue" | "pulse" | "needle" | "tuina" | "dispense";
+export type Place = "hall" | "look" | "tongue" | "pulse" | "needle" | "tuina" | "dispense";
 export const PLACES: { id: Place; t: Two; make: (d: Desk) => Work; when: (c: CaseFacts, review: boolean) => boolean }[] = [
+  { id: "hall", t: T("Waiting hall", "候诊"), make: (d) => new HallWork(d), when: () => true },
   { id: "look", t: T("Patient", "望诊"), make: (d) => new LookWork(d), when: (_c, r) => !r },
   { id: "tongue", t: T("Tongue", "舌诊"), make: (d) => new TongueWork(d), when: () => true },
   { id: "pulse", t: T("Pulse", "切脉"), make: (d) => new PulseWork(d), when: () => true },
@@ -40,7 +42,7 @@ export function mount(root: HTMLElement, o: Options): Mounted {
   /** The panel again, with the focus left where it was. */
   function draw(): void {
     if (!work) return; const a = document.activeElement as HTMLElement | null, id = a && panel.contains(a) ? a.id || a.textContent : null, y = panel.scrollTop;
-    panel.replaceChildren(...work.panel().filter((n) => !(n instanceof HTMLElement && n.tagName === "SPAN" && !n.childNodes.length)), h("p", { class: "small", text: t(facts.disclaimer) + t(T(" Not reviewed by a clinician; needle depths and pressures are teaching values. Bones and kidneys: HuBMAP Human Reference Atlas, CC BY 4.0, adapted. Bodies: MakeHuman, CC0.", "本模拟未经临床医师审核；进针深度与手法力度为教学设定。骨骼与肾脏：HuBMAP人体参考图谱，CC BY 4.0，有改动；人体：MakeHuman，CC0。")) })); panel.scrollTop = y;
+    panel.replaceChildren(...work.panel().filter((n) => !(n instanceof HTMLElement && n.tagName === "SPAN" && !n.childNodes.length)), h("p", { class: "small", text: t(facts.disclaimer) + t(T(" Not reviewed by a clinician; needle depths and pressures are teaching values. Bones and kidneys: HuBMAP Human Reference Atlas, CC BY 4.0, adapted. Bodies: MakeHuman, CC0. Heads: made from ICT-FaceKit (USC ICT) and Rocketbox (Microsoft), MIT licence; no real person is shown.", "本模拟未经临床医师审核；进针深度与手法力度为教学设定。骨骼与肾脏：HuBMAP人体参考图谱，CC BY 4.0，有改动；人体：MakeHuman，CC0；头部：以ICT-FaceKit（USC ICT）与Rocketbox（Microsoft）制作，MIT许可；人物均为虚构。")) })); panel.scrollTop = y;
     if (id) for (const e of panel.querySelectorAll<HTMLElement>("button,input")) if (e.id === id || e.textContent === id) { e.focus({ preventScroll: true }); break; }
   }
   function bar(): void {
@@ -50,7 +52,7 @@ export function mount(root: HTMLElement, o: Options): Mounted {
       o.inside ? "" : pick, o.inside ? "" : choice([{ v: "0", t: t(T("First visit", "初诊")) }, { v: "1", t: t(T("Review", "复诊")) }], review ? "1" : "0", (v) => { review = v === "1"; void go(PLACES.find((p) => p.id === place)!.when(facts, review) ? place : "tongue"); }, t(T("Visit", "就诊"))));
   }
   async function go(p: Place): Promise<void> {
-    place = p; const mine = ++turn; bar(); const w = PLACES.find((x) => x.id === p)!.make(desk), name = t(PLACES.find((x) => x.id === p)!.t); let mb = 0; const b0 = stage.bytes;
+    place = p; const mine = ++turn; bar(); const w = PLACES.find((x) => x.id === p)!.make(desk); if (w instanceof HallWork) w.enter = (to) => void go(to as Place); const name = t(PLACES.find((x) => x.id === p)!.t); let mb = 0; const b0 = stage.bytes;
     const wait = h("p", { text: name }), bytes = h("small"); load.replaceChildren(wait, bytes); const slow = setTimeout(() => { if (mine === turn) load.classList.add("on"); }, 120); stage.onbytes = (n) => { mb = (n - b0) / 1048576; bytes.textContent = `${mb.toFixed(1)} MB`; };
     try {
       const scenes = await stage.load(w.names(), w.keep()); if (mine !== turn) return;
@@ -60,6 +62,6 @@ export function mount(root: HTMLElement, o: Options): Mounted {
   }
   function red(_: Work): void { /* the reaction case's skin is shown on its tongue and in words; its back is not needled again */ }
   const ro = new ResizeObserver(() => stage.resize()); ro.observe(canvas); const vis = (): void => stage.pause(document.hidden); document.addEventListener("visibilitychange", vis);
-  root.lang = lang; record(); const ready = go(review ? "tongue" : "look"); void ready;
+  root.lang = lang; record(); const ready = go(review ? "tongue" : o.inside ? "look" : "hall"); void ready;
   return { dispose() { ro.disconnect(); document.removeEventListener("visibilitychange", vis); stage.dispose(); root.replaceChildren(); }, resize: () => stage.resize(), pause: (on) => stage.pause(on), go, state: () => ({ caseId: facts.id, review, lang }) };
 }
