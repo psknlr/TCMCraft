@@ -8,6 +8,7 @@ import { damp, frame, shift, type M4, type V3 } from "../core/math.ts";
 import { picture } from "../core/gl.ts";
 import type { Prop } from "../core/render.ts";
 import type { Touch, View } from "./stage.ts";
+import type { Dial, Thing } from "./walk.ts";
 /** A liquid-crystal number: seven bars to a figure, drawn as a small picture. */
 function figures(text: string): { width: number; height: number; data: Uint8Array } {
   const W = 256, H = 64, d = new Uint8Array(W * H * 4), on: Record<string, string> = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": "" };
@@ -22,6 +23,13 @@ export class DispenseWork extends Work {
   de!: Dispensing; version = 0; private slots!: [string, V3][]; private drawer!: Prop[]; private pull = 0; private open: { name: string; at: V3 } | null = null; private pile!: Prop; private bits!: Prop; private plate!: Prop; private pouring = 0; private hot = ""; private lcd!: Prop; private shown = ""; private amount = 0;
   names(): string[] { return ["dispensary", "dispensary-back"]; }
   view(): View { return { at: [0, 0.35, 1.18], yaw: 0, pitch: 0.10, dist: 1.62, fov: 42, near: 0.05, limits: { yaw: [-0.45, 0.45], pitch: [-0.05, 0.45], dist: [0.35, 1.9] } }; }
+  private rate = 1; private get scale(): V3 { return this.meta("pan") as V3; }
+  foot() { return { at: [0, -1.35] as [number, number], face: [0, 1.1, 1.15] as V3 }; }
+  things(): Thing[] { const s = this.scale; return [
+    ...(this.de?.pan.herb && !this.de.put.has(this.de.pan.herb[0]) ? [{ id: "check", at: s, r: 0.16, name: T("Check it and tip it into the sachet", "核对并装袋"), use: () => this.take() }] : []),
+    { id: "door", at: [-1.35, -1.86, 1.2] as V3, r: 0.7, name: T("Back to the waiting hall", "回候诊大厅"), use: () => this.d.go("hall") }]; }
+  dials(): Dial[] { return this.open ? [{ id: "rate", name: T("How fast it pours", "倒药快慢"), min: 0.05, max: 2, step: 0.05, get: () => this.rate, set: (v) => { this.rate = v; }, show: (v) => `${(v * 2.6).toFixed(1)} g/s`, keys: ["KeyF", "KeyR"] }] : []; }
+  hold(on: boolean): void { this.pour(on ? 1 : 0); if (!on) this.d.refresh(); }
   private days(): number { const m = /(\d+)天/.exec(this.d.facts.rx[this.version].dose.zh) ?? /(\d+)天/.exec(this.d.facts.id.includes("lbp") ? "7天" : "14天"); return m ? Number(m[1]) : 7; }
   begin(): void {
     this.slots = this.meta("slots"); this.start(0); const s = this.s, [W, D, H] = FRONT;
@@ -39,7 +47,8 @@ export class DispenseWork extends Work {
     const y = this.slots[0][1][1] - 0.02, t = (y - p.from[1]) / p.dir[1]; if (t < 0) return null; const x = p.from[0] + p.dir[0] * t, z = p.from[2] + p.dir[2] * t; return this.slots.find(([, c]) => Math.abs(c[0] - x) < 0.188 && Math.abs(c[2] - z) < 0.1) ?? null;
   }
   move(p: Touch): void { const q = this.at(p); this.hot = q ? q[0] : ""; const c = this.s.canvas; if (c.style) c.style.cursor = q ? "pointer" : ""; }
-  down(p: Touch): boolean { const q = this.at(p); if (!q) return false; this.pick(q[0]); return true; }
+  down(p: Touch): boolean { const q = this.at(p); if (!q || (this.s.walker.on && !this.sees(p, q[1]))) return false; if (!this.s.reaches(q[1], 1.5)) { this.d.say(T("Walk round the bench to the drawers.", "请绕过工作台走到药柜前。")); return false; } this.pick(q[0]); return true; }
+  /** The bench does not stand between. */ private sees(p: Touch, c: V3): boolean { const k = (-0.95 - p.from[1]) / p.dir[1]; return p.from[1] > -0.29 || k < 0 || p.from[2] + p.dir[2] * k > 0.96 || Math.abs(p.from[0] + p.dir[0] * k) > 1.5 || c[2] > 3; }
   pick(name: string): void {
     const q = this.slots.find((s) => s[0] === name); if (!q) return; const r = this.de.open(name); this.d.say(r.say, r.tone);
     if (this.de.pan.name === name || !r.ok) { this.open = { name, at: q[1] }; this.pull = 0; this.show(name); if (r.ok) this.s.go({ ...this.view(), at: [0.10, -0.35, 1.02], pitch: 0.42, dist: 0.98 }); }
@@ -49,10 +58,10 @@ export class DispenseWork extends Work {
   tick(dt: number): void {
     this.pull = damp(this.pull, this.open ? 0.16 : 0, 6, dt); const o = this.open;
     this.drawer.forEach((p, i) => { p.hidden = !o; if (o) p.model = i === 2 ? frame([1, 0, 0], [0, 0, 1], [0, -1, 0], [o.at[0], o.at[1] - this.pull - 0.024, o.at[2] - 0.028]) : shift([o.at[0], o.at[1] - this.pull - (i ? -0.15 : 0.012), o.at[2] - (i ? 0.075 : 0)]); });
-    if (this.pouring) { this.de.pour(this.pouring * dt * (this.pouring > 0 ? 2.6 : 2.0) * (this.fine ? 0.25 : 1)); const o = typeof document === "undefined" ? null : document.getElementById("grams"); if (o) o.textContent = `${this.de.pan.grams.toFixed(1)} g`; }
+    if (this.pouring) { this.de.pour(this.pouring * dt * (this.pouring > 0 ? 2.6 : 2.0) * (this.fine ? 0.25 : 1) * (this.pouring > 0 ? this.rate : 1)); const o = typeof document === "undefined" ? null : document.getElementById("grams"); if (o) o.textContent = `${this.de.pan.grams.toFixed(1)} g`; }
     const g = this.de.pan.grams, says = g.toFixed(1); if (says !== this.shown) { this.shown = says; const old = this.lcd.look.picture; this.lcd.look = { rough: 0.2, coat: 0.6, picture: picture(this.s.gl, figures(says) as never, { srgb: true }) }; if (old) this.s.gl.deleteTexture(old); } this.amount = damp(this.amount, g, 14, dt); this.pile.hidden = this.amount < 0.05; const k = Math.cbrt(this.amount / 15), pan = this.meta("pan") as V3; const m: M4 = shift(pan); m[0] = m[5] = 0.030 + 0.034 * k; m[10] = 0.004 + 0.016 * k; this.pile.model = m;
   }
-  fine = false; pour(sign: number): void { this.pouring = sign; }
+  fine = false; pour(sign: number): void { if (sign && !this.s.reaches(this.scale, 1.75)) { this.d.say(T("Carry it to the balance on the bench.", "请拿到工作台的秤上称量。")); sign = 0; } this.pouring = sign; }
   private take(): void { const r = this.de.accept(); this.d.say(r.say, r.tone); if (r.ok) { this.open = null; this.bits.hidden = this.plate.hidden = true; this.s.go(this.view()); } this.d.refresh(); }
   panel(): Node[] {
     const { t } = this.d, d = this.de, rx = this.d.facts.rx, held = (id: string, sign: number, x: string): HTMLElement => { const b = h("button", { type: "button", id, text: x, disabled: !d.pan.herb || d.put.has(d.pan.herb[0]) }); const go = (e: Event): void => { e.preventDefault(); this.pour(sign); }, stop = (): void => { if (this.pouring) { this.pour(0); this.d.refresh(); } }; b.addEventListener("pointerdown", go); for (const n of ["pointerup", "pointerleave", "pointercancel", "blur"]) b.addEventListener(n, stop); b.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) go(e); }); b.addEventListener("keyup", stop); return b; };

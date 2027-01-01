@@ -12,7 +12,7 @@ for (const n of names.split(",")) r.scenes.push(await new Scene().load(gl, lib, 
 r.scale = 1; r.resize(W, H);
 const v = (s: string): V3 => s.split(",").map(Number) as V3, eye = v(o.eye), at = v(o.at);
 r.cam = { eye, at, fov: ((+(o.fov ?? 36)) * Math.PI) / 180, near: 0.05, far: 14, focus: +(o.focus ?? len(sub(at, eye))), aperture: +(o.aper ?? 0) };
-r.person.breath = +(o.breath ?? 0); r.person.blink = +(o.blink ?? 0); r.person.speak = +(o.speak ?? 0); r.person.gaze = sub(eye, r.scenes.at(-1)!.meta.eyes?.[0]?.at ?? at); r.exposure = +(o.exp ?? 1);
+r.person.breath = +(o.breath ?? 0); r.person.blink = +(o.blink ?? 0); r.person.speak = +(o.speak ?? 0); r.person.turn = +(o.turn ?? 0); r.person.gaze = sub(eye, r.scenes.at(-1)!.meta.eyes?.[0]?.at ?? at); r.exposure = +(o.exp ?? 1);
 if (o.tongue) { const { FINDINGS } = await import("../src/tongue/surface.ts"), { white } = await import("../src/tongue/spectra.ts"); r.tongue = { ...FINDINGS[o.tongue], under: !!o.under, scrape: o.scrape ? [[-6, 8, 34, 7]] : [], ...(o.stain ? { stain: +o.stain } : {}) }; r.tongueLamp = (o.lamp ?? "daylight") as never; r.wb = white(r.tongueLamp, +(o.adapt ?? 1)); r.vignette = 0.15; }
 r.xray = +(o.xray ?? 0);
 if (o.side) { const [x, y, z, k] = o.side.split(",").map(Number), a = [x, y, z] as V3, d = sub(at, a), n = len(d); r.lamp = { at: a, dir: [d[0] / n, d[1] / n, d[2] / n], colour: [1, 0.80, 0.58], power: k }; } // a hard warm lamp, to see skin under a second light

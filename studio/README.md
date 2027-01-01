@@ -17,6 +17,23 @@ are read from them, never restated: `node tools/facts.mjs --check` fails when th
   for the simulation**. Treat them as teaching values, not as guidance.
 - The insomnia case's supine needling has no station yet. It is still done from the Treat tab.
 
+## On foot
+
+One walks the clinic with ClinicalCraft's own keys, and works from where one stands. The close-up view is one press away.
+
+| | |
+|---|---|
+| W A S D, arrows | walk, turn; Shift hurries, C crouches, or sits down at the desk |
+| Drag, or hold the mouse with "Look with the mouse" | look; the wheel narrows the gaze |
+| E, or a short press on it | use what is in reach: doors, the patient's wrist, the ring light, the trolley's gel, needles, swabs and sharps bin, a herb drawer |
+| F R, Z X, [ ] | the fine controls of the act in hand: pressure, place, depth, lean and direction |
+| Space | hold: turn the needle, press on a bleeding point, work with the hands |
+| T | talk: ask in your own words, or ask the patient to look at you, turn the head, put out the tongue, breathe deeply, lie down |
+
+On a touch screen there is a pad for walking, and every control has a button. Answers are the case's own: a question it
+cannot match is not answered, and nothing is made up. Of the cases' 299 sample questions, 290 are answered rightly, 9 are
+not understood and none is answered wrongly (`tools/test.ts`).
+
 ## Measured against published references
 
 Run `python build/measure_skin.py <tan|lim|ong>` and `node tools/test.ts` to repeat these.
@@ -93,6 +110,7 @@ node tools/facts.mjs --check                                   # the studio's fa
 node --experimental-transform-types tools/test.ts              # every procedure's rules, for all seven cases
 xvfb-run -a node --experimental-transform-types tools/walk.ts <assets>   # works every procedure to its end, all seven cases
 sh offscreen/build.sh && xvfb-run -a node --experimental-transform-types tools/page.test.ts dist   # a simulated visitor presses everything
+xvfb-run -a node --experimental-transform-types tools/foot.ts <assets>   # whatever can be used is in reach on foot, and nobody walks through furniture
 xvfb-run -a node --experimental-transform-types tools/wrist.ts <assets>  # where the three fingertips rest on each wrist
 tools/shot.sh <assets> out.png needle do=needles               # a picture of any station, worked by a script
 ```
@@ -108,6 +126,7 @@ generated from the cases · `page` the standalone page · `host` ClinicalCraft's
 
 - Speed is unmeasured on a real graphics card: checks draw on a software renderer (about 60 to 70 draws and 200,000 to 950,000 triangles a frame). The picture lowers its own resolution when frames run late.
 - Not yet opened in a real browser or on a phone; `page.test.ts` simulates the page (jsdom, found through `DOM_FROM`) and draws offscreen.
+- On foot the doctor has arms but no body, and only Mr Tan's room has a couch. The on-screen controls have been checked by the simulated visitor, not seen in a browser.
 - The needling of the two insomnia cases (face up) has no station.
 - Needle depths other than BL23, needle feel and tuina pressure are authored for teaching and unreviewed by a clinician.
 - Shoulder width, seated, is 45.8, 39.4 and 44.8 cm; no published table was checked against it.

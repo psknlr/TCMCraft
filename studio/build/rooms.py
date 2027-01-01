@@ -508,7 +508,7 @@ def treatment(face, low=None, belly=-.2):
     c = COUCH
     curt = material("curtain", "linen", (.62, .92, .86), sheen=.25)
     cr = [rail_sheet(1.42, -.1, 2.2, 2.25, 2.08, curt), tube([(1.42, -.3, 2.27), (1.42, 2.28, 2.27)], .012, "steel", 12)]
-    G["furniture"] = cr + stool((-.86, .10, 0)) + heat_lamp((1.02, .75, 0), (.62, .72, 1.52)) + plant((-1.72, 1.86, 0), 1.25, seed=5) + chart_scroll((-.62, 2.285, 1.62), .36, 1.1) + poster((.55, 2.285, 1.55), .62, .90, pic("points", rough=.35), (90, 0, 0)) + trolley((-.98, -.72, 0), 78)
+    G["furniture"] = cr + stool((-1.42, .42, 0)) + heat_lamp((1.02, .75, 0), (.62, .72, 1.52)) + plant((-1.72, 1.86, 0), 1.25, seed=5) + chart_scroll((-.62, 2.285, 1.62), .36, 1.1) + poster((.55, 2.285, 1.55), .62, .90, pic("points", rough=.35), (90, 0, 0)) + trolley((-1.30, -1.00, 0), 78)          # clear of the couch: one stands between
     G["couch"] = couch(0, c["y0"], c["y1"], c["top"], c["w"], face) + paper_cover(0, c["y0"] + .36, c["y1"] - .04, c["top"], .60)
     if low:
         G["couch"] += belly_pillow((0, belly, c["top"] + .003), low)

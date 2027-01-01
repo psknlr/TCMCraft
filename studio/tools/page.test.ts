@@ -14,10 +14,10 @@ g.createImageBitmap = async (b: Blob) => { const i = await loadImage(Buffer.from
 const bad: string[] = []; console.error = (...a) => bad.push(a.map((x) => (x as Error)?.stack ?? String(x)).join(" "));
 process.on("unhandledRejection", (e) => bad.push(String((e as Error)?.stack ?? e)));
 const { mount } = await import("../src/app/app.ts"), { CASES } = await import("../src/data/facts.ts");
-const root = w.document.getElementById("app"), steps: string[] = [], m = mount(root, { assets: "assets/", onStep: (s) => steps.push(s), onFound: (s) => steps.push(s) }), $ = (s: string): any[] => [...root.querySelectorAll(s)];
+const root = w.document.getElementById("app"), steps: string[] = [], m = mount(root, { assets: "assets/", onStep: (s) => steps.push(s), onFound: (s) => steps.push(s), onAsked: (s) => steps.push(s) }), $ = (s: string): any[] => [...root.querySelectorAll(s)];
 const settle = async (): Promise<void> => { for (let i = 0; i < 24000 && !root.querySelector(".load button") && (root.querySelector(".load")!.classList.contains("on") || i < 40); i++) await new Promise((r) => setTimeout(r, 5)); pump(1); };
 const ptr = (el: any, type: string, x: number, y: number, more = {}): void => { const e = new w.Event(type, { bubbles: true, cancelable: true }); Object.assign(e, { clientX: x, clientY: y, pointerId: 1, button: 0, ...more }); el.dispatchEvent(e); };
-let clicks = 0, places = 0; const seen: Record<string, number> = {}; await settle();
+let clicks = 0, places = 0, walked = 0, asked = 0; const seen: Record<string, number> = {}; await settle();
 for (const c of CASES) {
   if (only && !c.id.endsWith(only)) continue;
   const sel = $("#case")[0]; sel.value = c.id; sel.dispatchEvent(new w.Event("change")); await settle(); steps.length = 0; const got = new Set<string>();
@@ -29,6 +29,15 @@ for (const c of CASES) {
       const done = new Set<string>(); for (let k = 0; k < 60; k++) { const b = $(".panel button").find((x) => !x.disabled && !done.has(x.textContent)); if (!b) break; done.add(b.textContent); if (b.id === "pour" || b.id === "back") { ptr(b, "pointerdown", 0, 0); pump(1); ptr(b, "pointerup", 0, 0); } else b.click(); clicks++; }
       for (const s of $(".panel input[type=range]")) for (const x of [s.max, s.min, String((Number(s.min) + Number(s.max)) / 2)]) { s.value = x; s.dispatchEvent(new w.Event("input", { bubbles: true })); }
       const cv = $("canvas.view")[0]; ptr(cv, "pointerdown", W / 2, H / 2); for (let i = 1; i < 4; i++) ptr(cv, "pointermove", W / 2 + i * 3, H / 2 + i); pump(1); ptr(cv, "pointerup", W / 2 + 10, H / 2 + 3);
+      // on foot: walk, look about, use, talk in one's own words and by every button, turn every fine control, and back to the close-up view and on foot again
+      const key = (code: string, n = 1): void => { const e = (t: string): void => { const q = new w.Event(t, { bubbles: true, cancelable: true }); Object.assign(q, { code, repeat: false }); w.document.body.dispatchEvent(q); }; e("keydown"); pump(n); e("keyup"); }, foot = $(".feet button").find((x) => x.textContent === "On foot");
+      if (foot) {
+        const r = m.stage!.r as any, full = r.draw; r.draw = () => {}; // the steps are walked without a picture, and one is drawn at the end
+        const at = [...m.stage!.walker.at]; for (const k of ["KeyD", "KeyW", "KeyA", "KeyS", "ArrowLeft", "KeyC", "KeyC"]) key(k, 8); if (Math.hypot(at[0] - m.stage!.walker.at[0], at[1] - m.stage!.walker.at[1]) < 0.01 && at[0] === m.stage!.walker.at[0]) bad.push(`${c.id} ${name}: the feet did not move`); walked++;
+        for (const d of $(".dial button")) { ptr(d, "pointerdown", 0, 0); pump(2); ptr(d, "pointerup", 0, 0); } for (const k of ["KeyF", "KeyR", "KeyZ", "KeyX", "Space"]) key(k, 2);
+        if ($(".feet button").some((x) => x.textContent === "Talk")) { key("KeyT"); const q = $(".chat input")[0], before = $(".chat .log p").length; q.value = visit === "0" ? "Take a deep breath" : "asdf qwer"; $(".chat")[0].dispatchEvent(new w.Event("submit", { bubbles: true, cancelable: true })); pump(2); if (!(visit === "0" ? /deep breath/i : /unsure/).test(root.querySelector(".chat .log")!.textContent)) bad.push(`${c.id} ${name}: nothing was said back (${before})`); for (const b of $(".chat details button").slice(0, 60)) { b.click(); asked++; } pump(1); key("Escape"); $(".feet button").find((x) => x.textContent === "Talk")?.getAttribute("aria-pressed") === "true" && $(".feet button").find((x) => x.textContent === "Talk")!.click(); }
+        foot.click(); pump(2); const again = $(".feet button").find((x) => x.textContent === "On foot"); if (m.stage!.walker.on) bad.push(`${c.id} ${name}: still on foot`); again.click(); pump(2); if (!m.stage!.walker.on) bad.push(`${c.id} ${name}: not on foot again`); r.draw = full; pump(1);
+      }
       if (root.querySelector(".load")!.classList.contains("on")) bad.push(`${c.id} ${name}: did not load`); if (!$(".panel").length || root.querySelector(".panel")!.textContent.length < 40) bad.push(`${c.id} ${name}: empty panel`);
       if (/undefined|NaN|\[object/.test(root.textContent)) bad.push(`${c.id} ${name}: ${/.{30}(undefined|NaN|\[object).{20}/.exec(root.textContent)?.[0]}`); const e = gl.getError(); if (e) bad.push(`${c.id} ${name}: drawing error ${e}`); if (bad.length > before) console.log("BAD", c.id, visit, name, bad.slice(before).join("\n").slice(0, 900));
     }
@@ -37,4 +46,4 @@ for (const c of CASES) {
   steps.forEach((s) => got.add(s)); console.log(c.id, [...got].join(" "));
 }
 for (const b of bad) console.log("-", b.slice(0, 500));
-m.dispose(); console.log(JSON.stringify({ places, clicks, seen, bad: bad.length })); process.exit(bad.length ? 1 : 0);
+m.dispose(); console.log(JSON.stringify({ places, clicks, walked, asked, seen, bad: bad.length })); process.exit(bad.length ? 1 : 0);
