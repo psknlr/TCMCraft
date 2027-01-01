@@ -106,10 +106,10 @@ generated from the cases · `page` the standalone page · `host` ClinicalCraft's
 
 ## Known gaps
 
-- Speed is unmeasured on a real graphics card: checks draw on a software renderer (about 57 draws and 500,000 to 680,000 triangles a frame). The picture lowers its own resolution when frames run late.
+- Speed is unmeasured on a real graphics card: checks draw on a software renderer (about 60 to 70 draws and 200,000 to 950,000 triangles a frame). The picture lowers its own resolution when frames run late.
 - Not yet opened in a real browser or on a phone; `page.test.ts` simulates the page (jsdom, found through `DOM_FROM`) and draws offscreen.
 - The needling of the two insomnia cases (face up) has no station.
 - Needle depths other than BL23, needle feel and tuina pressure are authored for teaching and unreviewed by a clinician.
 - Shoulder width, seated, is 45.8, 39.4 and 44.8 cm; no published table was checked against it.
 - Cloth does not move with the breath, and hair is still as it was combed.
-- The packed page is 50 MB in all, about 10 MB before the first view. The built scenes are not in the repository; build them as above.
+- The packed page is 75 MB in all: about 4 MB before the first view, and 7 to 11 MB more for each patient in each room. The built scenes are not in the repository; build them as above.

@@ -215,6 +215,20 @@ if __name__ == "__main__":
         camera((4.15, -3.15, 1.62), (-.9, 1.5, 1.10), 24)
         render(out + "/look.png", 1100, 690, 24)
         sys.exit()
+    def back():
+        """The wall behind the visitor, lit with the rest in place but for the panel that stands in for the glazing there."""
+        for x in bpy.data.objects:
+            if x.name.startswith(("panel", "sheet")) and x.type == "MESH" and x.location.y < Y0 - .2:
+                x.hide_render = True
+        o = join(behind(X0, X1, Y0, H, 1.2, glazed=True, dado=.95), "behind")
+        light_map(o)
+        return o, save_light(light(o, sz(1280), int(28 * min(q, 1) + 4), margin=4), f"{out}/behind.webp")
+    if "behind" in sys.argv:            # that wall alone, into a hall already built
+        import json
+        js = json.load(open(f"{out}/scene.json"))
+        next(m for m in js["meshes"] if m["name"] == "behind")["top"] = back()[1]
+        json.dump(js, open(f"{out}/scene.json", "w"), separators=(",", ":"))
+        sys.exit(print("behind"))
     P = Pack(out)
     for g, size, sp in (("room", 2048, 72), ("trim", 2048, 28), ("doors", 1024, 40), ("seats", 2048, 40), ("desk", 2048, 40), ("things", 1024, 40)):
         o = objs[g]
@@ -227,10 +241,8 @@ if __name__ == "__main__":
             a[..., :3] = median_filter(a[..., :3], (3, 3, 1)) * (.25 + .75 * k ** .8)
         P.add(o, g, kind="static", top=save_light(a, f"{out}/{g}.webp"))
         print(f"[{time.time() - t0:5.0f}s] lit", g, flush=True)
-    o = join(behind(X0, X1, Y0, H, 1.2, glazed=True, dado=.95), "behind")
-    light_map(o)
-    a = light(o, sz(1280), int(28 * min(q, 1) + 4), margin=4)
-    P.add(o, "behind", kind="wall", top=save_light(a, f"{out}/behind.webp"))
+    o, top = back()
+    P.add(o, "behind", kind="wall", top=top)
     print(f"[{time.time() - t0:5.0f}s] lit behind", flush=True)
     o.hide_render = True
     eye = (.4, -.6, 1.45)

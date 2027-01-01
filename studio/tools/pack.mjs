@@ -15,7 +15,7 @@ for (const s of SCENES) {
   const js = JSON.parse(fs.readFileSync(`${A}/${s}/scene.json`, "utf8")); put(`${s}/scene.json`); put(`${s}/scene.bin.gz`, `${s}/scene.bin`);
   for (const m of Object.values(js.mats)) { if (m.tile) tiles.add(m.tile); for (const k of ["picture", "rel"]) if (m[k]) prints.add(m[k]); }
   for (const m of js.meshes) for (const k of ["sheet", "sheet2"]) if (m[k]) put(`${s}/${m[k]}.webp`);
-  if (js.env) put(`${s}/env.webp`);
+  if (js.env) put(`${s}/env.webp`); if (js.eyelight) put(`${s}/${js.eyelight.sheet}.webp`);
   for (const k of typeof js.skin === "string" ? [js.skin] : Object.values(js.skin ?? {})) for (const e of ["col", "rel"]) put(`${s}/${k}_${e}.webp`);
 }
 for (const t of tiles) for (const e of ["col", "rel"]) put(`tiles/${t}_${e}.webp`);
