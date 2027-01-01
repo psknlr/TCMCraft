@@ -148,17 +148,21 @@ void main() {
   vec3 iris = uIris * (0.55 + 0.9 * fib) * mix(1.35, 0.75, smoothstep(0.35, 0.95, r)); iris = mix(iris, uIris * vec3(1.7, 1.3, 0.9), 0.35 * smoothstep(0.55, 0.40, r) * fib);
   iris *= 1.0 - 0.85 * smoothstep(0.80, 1.02, r); iris = mix(vec3(0.0025), iris, smoothstep(uPupil - 0.02, uPupil + 0.03, r));
   float ve = smoothstep(0.62, 0.80, vnoise(vec3(l.xy * 9.0, 3.0) + vnoise(l * 30.0) * 0.8)) * smoothstep(0.42, 0.9, ang);
-  vec3 scl = vec3(0.56, 0.505, 0.47) * (1.0 - 0.10 * smoothstep(0.4, 1.0, ang)); scl = mix(scl, vec3(0.60, 0.22, 0.17), ve * 0.30 + 0.16 * smoothstep(0.55, 1.05, abs(l.x)));
+  vec3 scl = vec3(0.585, 0.515, 0.485) * (1.0 - 0.10 * smoothstep(0.4, 1.0, ang)); scl = mix(scl, vec3(0.60, 0.22, 0.17), ve * 0.30 + 0.16 * smoothstep(0.55, 1.05, abs(l.x)));
   // lids and lashes keep light off the upper part and the corners
   float up = dot(g, uUp), occ = (0.34 + 0.66 * smoothstep(0.42, -0.02, up)) * (0.45 + 0.55 * smoothstep(0.92, 0.35, abs(l.x)));
   vec3 le = skyLight(g), li = skyLight(normalize(z - (g - z) * 0.8));
   if (uEyeTop > 0.0) { // baked: what the lids, lashes and brow leave of the room's light
     vec2 q = vec2(atan(g.x, -g.y) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(g.z, -1.0, 1.0)) / PI); q.y = (q.y - 0.02) / 0.96;
-    vec3 b = texture(uEyeLight, vec2((clamp(q.x, 0.01, 0.99) + uHalf) * 0.5, q.y)).rgb; b = b * b * uEyeTop; occ = clamp(lum(b) / max(lum(le), 1e-3), 0.0, 1.0); li *= mix(occ, 1.0, 0.25); le = b; } else { le *= occ; li *= occ; }
+    vec3 b = texture(uEyeLight, vec2((clamp(q.x, 0.01, 0.99) + uHalf) * 0.5, q.y)).rgb; b = b * b * uEyeTop; occ = clamp(lum(b) / max(lum(le), 1e-3), 0.0, 1.0); li *= mix(occ, 1.0, 0.25); le = b * mix(0.45, 1.0, smoothstep(0.0, 0.30, occ)); } else { le *= occ; li *= occ; }
   vec3 n = normalize(mix(g, normalize(g + (g - z) * 0.55), inside));
-  vec3 c = mix(scl * le * 1.02, iris * li * 1.1, inside);
+  vec3 c = mix(scl * le * 1.02, iris * li * 1.9, inside);
   float nv = clamp(dot(n, v), 0.02, 1.0), f = 0.026 + 0.974 * pow(1.0 - nv, 5.0);
   c += reflectLight(vW, n, v, mix(0.10, 0.02, inside), 0.0) * f * (uEyeTop > 0.0 ? smoothstep(0.10, 0.55, occ) * 1.3 : mix(0.55, 1.5, smoothstep(0.40, 0.05, up)));
+  // the window and the lamp over the desk, which the room's small picture is too coarse to hold: a bright pane with a bar across, and a soft spot
+  if (uEyeTop > 0.0) { vec3 R = reflect(-v, n), K = normalize(vec3(-0.50, -0.82, 0.24)), kx = normalize(cross(vec3(0.0, 0.0, 1.0), K)), ky = cross(K, kx); float kz = max(dot(R, K), 0.05); vec2 q = vec2(dot(R, kx), dot(R, ky)) / kz, e = fwidth(q) + 0.02;
+    vec2 in2 = smoothstep(vec2(0.24, 0.34) + e, vec2(0.24, 0.34) - e, abs(q)); float bar = 1.0 - 0.75 * smoothstep(0.022 + e.x, 0.022, abs(q.x)); float win = in2.x * in2.y * bar * step(0.05, dot(R, K));
+    c += vec3(0.95, 0.98, 1.0) * win * mix(0.25, 1.3, inside) * smoothstep(0.0, 0.14, occ); }
   float tear = uEyeTop > 0.0 ? 0.0 : smoothstep(0.045, 0.0, abs(up + 0.335)) * smoothstep(0.75, 0.4, abs(l.x)); c += reflectLight(vW, normalize(g + uUp * 0.9), v, 0.08, 0.0) * 0.10 * tear; // the wet line along the lower lid
   oC = vec4(c, 1.0);
 }`;
@@ -167,8 +171,8 @@ void main() {
 export const GLASS = LIGHT + `
 in vec3 vW, vN; out vec4 oC; uniform float uTear;
 void main() { if (uTear > 0.5) { vec3 w = normalize(uEye - vW), m = normalize(vN); if (dot(m, w) < 0.0) m = -m; float k = clamp(dot(m, w), 0.02, 1.0), e = 0.03 + 0.97 * pow(1.0 - k, 5.0); oC = vec4(reflectLight(vW, m, w, 0.05, 0.0) * e * 0.8, e * 0.35); return; } // the wet line between lid and eye
-  vec3 v = normalize(uEye - vW), n = normalize(vN); if (dot(n, v) < 0.0) n = -n; float nv = clamp(dot(n, v), 0.02, 1.0), f = 0.075 + 0.925 * pow(1.0 - nv, 5.0);
-  oC = vec4(reflectLight(vW, n, v, 0.02, 0.0) * f * vec3(0.75, 1.0, 0.92), 0.05 + 0.5 * f); }`;
+  vec3 v = normalize(uEye - vW), n = normalize(vN); if (dot(n, v) < 0.0) n = -n; float nv = clamp(dot(n, v), 0.02, 1.0), f = 0.030 + 0.97 * pow(1.0 - nv, 5.0); // coated, as most are
+  oC = vec4(reflectLight(vW, n, v, 0.06, 0.0) * f * vec3(0.78, 1.0, 0.94), 0.03 + 0.5 * f); }`;
 
 /** Hair, brows, lashes: each strand a ribbon that always faces the eye, its points read from a table. */
 export const HAIR_V = `
@@ -205,7 +209,7 @@ void main() {
   float dark = uCol.g < 0.0045 ? 0.08 : clamp(uCol.g * 110.0, 0.2, 1.0); s1 *= dark; s2 *= dark; // lashes are too fine and too few to shine
   float fr = 1.0 + 2.2 * pow(1.0 - abs(dot(n, v)), 4.0);
   vec3 c = d + (s1 * fr + s2) * ao * face * clamp(lum(vL) / max(lum(skyLight(no)), 0.01), 0.10, 1.2);
-  float e = 1.0 - smoothstep(0.72, 1.0, vA) * 0.7, a = vAl * e;
+  float e = 1.0 - smoothstep(0.72, 1.0, vA) * 0.7, a = (lies > 0.5 ? pow(vAl, 0.55) : vAl) * e;
   // strands over each other must add up: each lets a different part of its pixels through
   oC = vec4(c, a > 0.98 || lies < 0.5 ? a : clamp((a - hash(gl_FragCoord.xy + vR * 311.0)) * 1.3 + 0.5, 0.0, 1.0));
 }`;

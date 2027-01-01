@@ -140,7 +140,7 @@ def view(out):
         x, yy, s = r.integers(0, w), r.integers(430, h), r.integers(16, 60)
         g = r.random()
         d.ellipse((x - s, yy - s * .7, x + s, yy + s * .7), fill=(int(48 + 60 * g), int(84 + 70 * g), int(40 + 34 * g)))
-    im.filter(ImageFilter.GaussianBlur(9)).save(out + "/view.png")
+    im.filter(ImageFilter.GaussianBlur(24)).save(out + "/view.png")
 
 
 def lobby_signs(out):

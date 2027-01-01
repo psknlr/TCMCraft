@@ -162,10 +162,31 @@ def tea_table(x, y):
     return o
 
 
+def split(o):
+    """Floor, ceiling and walls, each only the face one sees, apart from all that is fixed to them: broad light needs room on its sheet."""
+    import bmesh
+    big, small = [], []
+    for q in o:
+        d, m = sorted(q.dimensions), q.data.materials[0].name if q.data.materials else ""
+        if d[0] < .025 and d[1] > .3 and any(k in m for k in ("plaster", "ceiling", "terrazzo")):
+            b = bmesh.new()
+            b.from_mesh(q.data)
+            M = q.matrix_world
+            c = Vector(((X0 + X1) / 2, (Y0 + Y1) / 2, H / 2))
+            bmesh.ops.delete(b, geom=[f for f in b.faces if (M.to_3x3() @ f.normal).dot(c - M @ f.calc_center_median()) < .3 or f.calc_area() < .05], context="FACES")
+            b.to_mesh(q.data)
+            b.free()
+            big.append(q)
+        else:
+            small.append(q)
+    print("big", len(big), "small", len(small))
+    return big, small
+
+
 def hall():
     G = {}
     win = (-2.35, 2.15, .99, 2.50)
-    G["room"] = shell(X0, X1, Y0, Y1, h=H, window=win, skip=("s",), dado=.95, floor="terrazzo") + lamps([(-2.4, -1.2), (.6, -1.2), (-2.4, 1.6), (.6, 1.6), (3.5, -.6)], .9, .3, 13, z=H)
+    G["room"], G["trim"] = split(shell(X0, X1, Y0, Y1, h=H, window=win, skip=("s",), dado=.95, floor="terrazzo") + lamps([(-2.4, -1.2), (.6, -1.2), (-2.4, 1.6), (.6, 1.6), (3.5, -.6)], .9, .3, 13, z=H))
     dr = []
     for _, x, s in DOORS:
         dr += door(x, s)
@@ -210,7 +231,7 @@ if __name__ == "__main__":
         render(out + "/look.png", 1100, 690, 24)
         sys.exit()
     P = Pack(out)
-    for g, size, sp in (("room", 2048, 40), ("doors", 1024, 40), ("seats", 2048, 40), ("desk", 2048, 40), ("things", 1024, 40)):
+    for g, size, sp in (("room", 2048, 72), ("trim", 2048, 28), ("doors", 1024, 40), ("seats", 2048, 40), ("desk", 2048, 40), ("things", 1024, 40)):
         o = objs[g]
         light_map(o)
         a = light(o, sz(size), int(sp * min(q, 1) + 4), margin=4)

@@ -3,6 +3,26 @@ from figure import *
 from bakery import *
 
 
+def drawn_back(v, t, by=.008):
+    """The dark layer under the hair, its edge kept behind the hairline, where single hairs rise from bare skin."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    from scipy.spatial import cKDTree
+    _, same = np.unique(np.round(v, 6), axis=0, return_inverse=True)     # one point where the mapping has two
+    same = same.reshape(-1)
+    e = np.sort(same[np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])], 1)
+    u, n = np.unique(e, axis=0, return_counts=True)
+    at = np.zeros((same.max() + 1, 3))
+    at[same] = v
+    rim = np.unique(u[n == 1])
+    if not len(rim):
+        return t
+    d = np.linalg.norm(at[u[:, 0]] - at[u[:, 1]], axis=1)
+    g = coo_matrix((d, (u[:, 0], u[:, 1])), shape=(len(at),) * 2).tocsr()
+    far = dijkstra(g, False, rim, min_only=True)
+    return t[(far[same[t]] > by).all(1)]
+
+
 class Crown:
     def __init__(self, F, skin, full=True):
         """Put the head's pieces in the room, so that they shade each other. skin: the painted sheets' path."""
@@ -112,6 +132,7 @@ class Crown:
             if shut is not None:
                 hl[nm]["shut"] = words(shut)
         cv, _, ct = p.hair_cap()
+        ct = drawn_back(cv, ct, .008 if p.o["hair"]["kind"] == "man" else .020)
         cv = F.carry(cv)
         P.mats["hair_cap"] = dict(tint=[float(x) * .8 for x in hc], rough=.8)
         P.mesh("hair_cap", cv, normals(cv, ct), ct.reshape(-1), None, None, [dict(mat="hair_cap", start=0, count=int(ct.size))], vl=at(cv) * .5, kind="cap")

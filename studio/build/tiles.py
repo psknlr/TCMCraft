@@ -159,7 +159,7 @@ ALL = {
     "drill": lambda: weave(C(58, 63, 74), .04, 60, 22, 1),
     "brocade": lambda: weave(C(122, 30, 34), .04, 48, 32, 1, .62),
     "leather": lambda: leather(C(44, 78, 74)),
-    "terrazzo": lambda: stone(C(214, 210, 200), [C(150, 140, 126), C(92, 98, 96), C(236, 232, 222), C(176, 120, 90), C(70, 110, 100)]),
+    "terrazzo": lambda: stone(C(208, 203, 193), [C(172, 163, 150), C(134, 137, 134), C(229, 225, 215), C(186, 152, 130), C(122, 142, 134)], .5),
     "paper": lambda: paper(C(243, 239, 228)),
     "steel": lambda: metal(C(198, 200, 203)),
     "brass": lambda: metal(C(206, 166, 92), .2, 18, .30),

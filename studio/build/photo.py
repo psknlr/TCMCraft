@@ -128,6 +128,11 @@ def head_skin(p, part, size, o, jo):
     S._known = mid, c0
     want = lab_rgb(L(SKIN["cheek"]) + [o.get("lighter", 0), 0, 0])
     col = col * (want / c0) ** r.get("match", 1.0)
+    # the brows grow as hairs of their own: the picture's stay only as the shade between them
+    w = s.sheet(smooth(.05, .5, p.browy(P)))[..., None] * .55
+    lg = np.log(np.maximum(col, .002))
+    far = soft(lg, bare & (w[..., 0] < .02), 7 * mm)
+    col = np.exp(lg + w * np.clip(far - lg, 0, None))
     # lips: the shape and the lines are the photograph's; the gloss and make-up of the sitting give way to plain lip colour
     ring = S.lm[48:60][:, [0, 2]]
     a_ = np.arctan2(ring[:, 1] - F.mouth[2], ring[:, 0])

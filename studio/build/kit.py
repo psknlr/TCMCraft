@@ -5,7 +5,7 @@ import numpy as np
 from mathutils import Vector, Matrix, Euler
 
 TILES = os.environ.get("TILES", "/tmp/tiles")
-SIZE = {'oak': 0.7, 'floor': 1.2, 'walnut': 0.7, 'rosewood': 0.55, 'plaster': 1.2, 'ceiling': 1.2, 'linen': 0.05, 'towel': 0.05, 'polo': 0.055, 'cotton': 0.03, 'drill': 0.04, 'brocade': 0.04, 'leather': 0.25, 'terrazzo': 0.8, 'paper': 0.3, 'steel': 0.2, 'brass': 0.2}
+SIZE = {'oak': 0.7, 'floor': 1.2, 'walnut': 0.7, 'rosewood': 0.55, 'plaster': 1.2, 'ceiling': 1.2, 'linen': 0.05, 'towel': 0.05, 'polo': 0.055, 'cotton': 0.03, 'drill': 0.04, 'brocade': 0.04, 'leather': 0.25, 'terrazzo': 0.5, 'paper': 0.3, 'steel': 0.2, 'brass': 0.2}
 _rng = np.random.default_rng(12)
 MATS = {}
 

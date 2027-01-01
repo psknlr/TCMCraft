@@ -3,7 +3,7 @@ import { Renderer, type Cam, type Geo, type Look, type Prop, type Shape } from "
 import { type Assets, Library, type Mesh, Scene } from "../core/scene.ts";
 import { clamp, cross, damp, identity, len, mad, sub, unit, type M4, type V3, frame } from "../core/math.ts";
 
-export interface View { at: V3; yaw: number; pitch: number; dist: number; fov?: number; aperture?: number; near?: number; limits?: { yaw: [number, number]; pitch: [number, number]; dist: [number, number]; pan?: number } }
+export interface View { at: V3; yaw: number; pitch: number; dist: number; fov?: number; aperture?: number; /** What is kept sharp, when it is not the middle of the view. */ sharp?: V3; near?: number; limits?: { yaw: [number, number]; pitch: [number, number]; dist: [number, number]; pan?: number } }
 export interface Touch { from: V3; dir: V3; x: number; y: number; down: boolean; dx: number; dy: number }
 export interface Station {
   /** Called every frame. */ tick?(dt: number, t: number): void;
@@ -54,7 +54,7 @@ export class Stage {
     this.go(view, true); this.station = station;
   }
   go(v: View, cut = false): void { this.view = { ...v, at: [...v.at] }; if (cut || this.still) this.now = { ...this.view, at: [...v.at] }; }
-  cam(v: View): Cam { const c = Math.cos(v.pitch), dir: V3 = [Math.sin(v.yaw) * c, -Math.cos(v.yaw) * c, Math.sin(v.pitch)]; return { eye: mad(v.at, dir, v.dist), at: v.at, fov: ((v.fov ?? 32) * Math.PI) / 180, near: v.near ?? 0.03, far: 14, focus: v.dist, aperture: v.aperture ?? 0 }; }
+  cam(v: View): Cam { const c = Math.cos(v.pitch), dir: V3 = [Math.sin(v.yaw) * c, -Math.cos(v.yaw) * c, Math.sin(v.pitch)]; const s = v.sharp, f = s ? v.dist - (s[0] - v.at[0]) * dir[0] - (s[1] - v.at[1]) * dir[1] - (s[2] - v.at[2]) * dir[2] : v.dist; return { eye: mad(v.at, dir, v.dist), at: v.at, fov: ((v.fov ?? 32) * Math.PI) / 180, near: v.near ?? 0.03, far: 14, focus: f, aperture: v.aperture ?? 0 }; }
   geo(s: Shape): Geo { return this.r.geo(s); }
   meshGeo(m: Mesh): Geo { return { vao: m.vao, count: m.count, lo: m.lo, ext: m.ext, type: m.type }; }
   prop(geo: Geo, look: Look, model: M4 = identity(), hidden = false): Prop { const p: Prop = { geo, look, model, hidden }; this.r.props.push(p); return p; }
@@ -71,7 +71,7 @@ export class Stage {
     if (real < 200) this.frameMs += (real - this.frameMs) * 0.05;
     this.adapt(real);
     const n = this.now, v = this.view, k = 7;
-    n.yaw = damp(n.yaw, v.yaw, k, dt); n.pitch = damp(n.pitch, v.pitch, k, dt); n.dist = damp(n.dist, v.dist, k, dt); n.fov = damp(n.fov ?? 32, v.fov ?? 32, k, dt); n.near = v.near; n.aperture = v.aperture;
+    n.yaw = damp(n.yaw, v.yaw, k, dt); n.pitch = damp(n.pitch, v.pitch, k, dt); n.dist = damp(n.dist, v.dist, k, dt); n.fov = damp(n.fov ?? 32, v.fov ?? 32, k, dt); n.near = v.near; n.aperture = v.aperture; n.sharp = v.sharp;
     for (let i = 0; i < 3; i++) n.at[i] = damp(n.at[i], v.at[i], k, dt);
     this.r.cam = this.cam(n);
     // breathing 14 a minute, a blink every few seconds

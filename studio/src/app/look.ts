@@ -6,7 +6,7 @@ import { flicker, type View } from "./stage.ts";
 export class LookWork extends Work {
   private gaze: V3 = [0, -1, 0];
   names(): string[] { return ["consult", `consult-${this.d.facts.who}`]; }
-  view(): View { const n = this.meta("marks").nose as V3; return { at: [n[0] - 0.02, n[1] + 0.12, n[2] - 0.17], yaw: 0.10, pitch: 0.12, dist: 1.25, fov: 34, aperture: 0.014, limits: { yaw: [-0.75, 0.9], pitch: [-0.08, 0.55], dist: [0.42, 1.7] } }; }
+  view(): View { const n = this.meta("marks").nose as V3; return { at: [n[0] - 0.02, n[1] + 0.12, n[2] - 0.17], yaw: 0.10, pitch: 0.12, dist: 1.25, fov: 34, aperture: 0.014, sharp: [n[0], n[1] + 0.022, n[2] + 0.035], limits: { yaw: [-0.75, 0.9], pitch: [-0.08, 0.55], dist: [0.42, 1.7] } }; }
   begin(): void { this.d.found(this.d.facts.first.general); }
   hint() { return T("Drag to walk round, scroll or pinch to come closer.", "拖动可环视，滚轮或双指可拉近。"); }
   tick(_: number, t: number): void { // he looks at you, and away now and then
