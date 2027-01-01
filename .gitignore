@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .clinicalcraft/settings.local.json
 assets/local/
+studio/dist/
+studio/offscreen/*.node
+node_modules/
