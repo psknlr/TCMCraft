@@ -5,6 +5,8 @@ layout(location=4) in vec4 aM0; layout(location=5) in vec4 aM1; layout(location=
 uniform mat4 uVP, uModel, uShadowVP; uniform vec3 uLo, uExt; uniform vec4 uMorph; // weights x scale: breath, blink, speak
 uniform vec4 uPress; uniform vec4 uPressN; uniform vec3 uPressA; // half the line that several fingertips press along
 // a hand pressing: centre and radius, direction and depth
+uniform vec4 uTwist; uniform float uTwistH; // the head turned on the neck: angle, the neck's middle, where the turn begins; how high it is whole
+mat2 twist(vec3 p) { float k = smoothstep(0.0, 1.0, (p.z - uTwist.w + 0.5 * max(0.0, uTwist.z - 0.03 - p.y)) / max(uTwistH, 1e-3)), a = uTwist.x * k, c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 out vec3 vW, vN; out vec2 vUv, vLm; out vec4 vS; out float vDent; out vec3 vLit;
 void main() {
   vLit = aVl.rgb; vec3 p = uLo + aPos.xyz * uExt;
@@ -19,6 +21,7 @@ void main() {
 #else
   vDent = 0.0;
 #endif
+  if (uTwist.x != 0.0) { mat2 m = twist(p); p.xy = uTwist.yz + m * (p.xy - uTwist.yz); n.xy = m * n.xy; }
   vec4 w = uModel * vec4(p, 1.0);
   vW = w.xyz; vN = mat3(uModel) * n; vUv = aUv; vLm = vec2(aLm.x, 1.0 - aLm.y); vS = uShadowVP * w;
   gl_Position = uVP * w;
@@ -176,18 +179,20 @@ void main() { if (uTear > 0.5) { vec3 w = normalize(uEye - vW), m = normalize(vN
 
 /** Hair, brows, lashes: each strand a ribbon that always faces the eye, its points read from a table. */
 export const HAIR_V = `
-uniform highp usampler2D uPts, uShutPts; uniform float uClose; uniform sampler2D uRootLight; uniform mat4 uVP; uniform vec3 uLo, uExt, uEye; uniform float uWidth, uTopL, uPx, uGrey; uniform int uK, uW; uniform vec3 uHeadMove; uniform mat4 uHeadTurn; uniform vec3 uSkull; uniform float uHasSkull;
+uniform vec4 uTwist; uniform float uTwistH; // the head turned on the neck: angle, the neck's middle, where the turn begins; how high it is whole
+mat2 twist(vec3 p) { float k = smoothstep(0.0, 1.0, (p.z - uTwist.w + 0.5 * max(0.0, uTwist.z - 0.03 - p.y)) / max(uTwistH, 1e-3)), a = uTwist.x * k, c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+uniform highp usampler2D uPts, uShutPts; uniform float uClose; uniform sampler2D uRootLight; uniform mat4 uVP; uniform vec3 uLo, uExt, uEye; uniform float uWidth, uTopL, uPx, uGrey; uniform int uK, uW; uniform vec3 uSkull; uniform float uHasSkull;
 out vec3 vN; out vec3 vW, vT; out vec3 vL; out float vA, vR, vSide, vAl;
 vec3 pt(int s, int k) { int i = s * uK + k; ivec2 c = ivec2(i % uW, i / uW); vec3 q = vec3(texelFetch(uPts, c, 0).xyz); if (uClose > 0.0) q = mix(q, vec3(texelFetch(uShutPts, c, 0).xyz), uClose); return uLo + q / 65535.0 * uExt; }
 void main() {
   int k = gl_VertexID / 2, s = gl_InstanceID; float side = float(gl_VertexID % 2) * 2.0 - 1.0;
   vec3 p = pt(s, k), a = pt(s, max(k - 1, 0)), b = pt(s, min(k + 1, uK - 1)), t = normalize(b - a + 1e-7);
-  p = (uHeadTurn * vec4(p, 1.0)).xyz; t = mat3(uHeadTurn) * t;
+  vec3 sk = uSkull; if (uTwist.x != 0.0) { mat2 m = twist(p); p.xy = uTwist.yz + m * (p.xy - uTwist.yz); t.xy = m * t.xy; m = twist(sk); sk.xy = uTwist.yz + m * (sk.xy - uTwist.yz); }
   vec3 v = normalize(uEye - p), x = normalize(cross(t, v));
   float u = float(k) / float(uK - 1), own = float(texelFetch(uPts, ivec2((s * uK + k) % uW, (s * uK + k) / uW), 0).w) / 65535.0 * 1.1, w = uWidth * 0.5 * (own > 0.0 ? own * mix(0.55, 1.0, smoothstep(0.0, 0.3, u)) : 1.0) * (1.0 - 0.75 * u * u);
   vec4 c = uVP * vec4(p, 1.0); float px = c.w * uPx; // one picture element here, in metres
   float ww = max(w, px * 0.75); vAl = clamp(w / ww, 0.0, 1.0);
-  vN = uHasSkull > 0.5 ? normalize(p - (uHeadTurn * vec4(uSkull, 1.0)).xyz) : vec3(0.0); p += x * side * ww; vW = p; vT = t; vA = u; vSide = side;
+  vN = uHasSkull > 0.5 ? normalize(p - sk) : vec3(0.0); p += x * side * ww; vW = p; vT = t; vA = u; vSide = side;
   uint h = uint(s) * 2654435761u; vR = float(h >> 8) / 16777216.0;
   vec3 l = texelFetch(uRootLight, ivec2(s % uW, s / uW), 0).rgb; vL = l * l * uTopL;
   gl_Position = uVP * vec4(p, 1.0);

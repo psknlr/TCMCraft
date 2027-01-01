@@ -1,5 +1,7 @@
 /** Every hands-on procedure run to its end, and the mistakes it has to refuse: node tools/test.ts */
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import { DEEDS, hear } from "../src/hands/talk.ts";
 import { CASES } from "../src/data/facts.ts";
 import { Session, spots } from "../src/hands/needling.ts";
 import { beatOf, felt, WORDS } from "../src/hands/pulse.ts";
@@ -40,4 +42,16 @@ test("a light red tongue has the published colour, and warm light moves it", () 
   const v = lab(xyz(reflectance(0.048), LAMPS.daylight)); assert.ok(deltaE(v, [68, 24.8, 5.2]) < 4, v.join()); const l = lookOf("tcm-sg-lbp-01", false); assert.ok(deltaE(reading(l, "warm", false), reading(l, "daylight", true)) > 15); assert.ok(deltaE(reading(l, "standard", true), reading(l, "daylight", true)) < 5);
 });
 test("every case opens, first visit and review", () => { for (const c of CASES) for (const r of [false, true]) assert.ok(PLACES.filter((p) => p.when(c, r)).length >= 2, c.id); });
+test("the patient answers the cases' own sample questions, and never with the wrong answer", () => {
+  let right = 0, all = 0; const wrong: string[] = [];
+  for (const c of CASES) {
+    const js = JSON.parse(fs.readFileSync(new URL(`../../content/cases/${c.id}/case.json`, import.meta.url), "utf8"));
+    for (const u of js.extensions?.testUtterances ?? []) {
+      const want = (u.expect ?? []).filter((x: string) => x.startsWith("h-")); if (!want.length) continue; all++;
+      const item = js.history.find((q: any) => q.id === want[0]), r = hear(c.id, item.phases ? [item.phases[0]] : ["consult"], u.text); if (r.kind === "answer" && want.includes(r.item.id)) right++; else if (r.kind !== "lost") wrong.push(`${c.id} "${u.text}"`);
+    }
+  }
+  assert.ok(all > 250, `${all}`); assert.deepEqual(wrong, []); assert.ok(right / all > 0.95, `${right} of ${all}`);
+});
+test("what the patient can be asked to do is understood by its own name, in both languages", () => { for (const d of DEEDS) for (const w of [d.name.en, d.name.zh]) { const r = hear(CASES[3].id, ["consult"], w); assert.ok(r.kind === "deed" && r.deed === d.deed, `${w} -> ${JSON.stringify(r).slice(0, 80)}`); } });
 console.log(`${n} passed`);

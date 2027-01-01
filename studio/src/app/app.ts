@@ -2,6 +2,7 @@
 import { Stage } from "./stage.ts";
 import { choice, h, type Lang, T } from "./ui.ts";
 import type { Desk, Work } from "./kit.ts";
+import { Feet } from "./feet.ts";
 import { HallWork } from "./hall.ts";
 import { LookWork } from "./look.ts";
 import { TongueWork } from "./tongue.ts";
@@ -21,8 +22,8 @@ export const PLACES: { id: Place; t: Two; make: (d: Desk) => Work; when: (c: Cas
   { id: "tuina", t: T("Tuina", "推拿"), make: (d) => new TuinaWork(d), when: (c, r) => !!c.acts.tuina && !r },
   { id: "dispense", t: T("Dispensary", "药房"), make: (d) => new DispenseWork(d), when: (_c, r) => !r },
 ];
-export interface Options { assets: string; /** How the packed scenes are named where they are served: ".bin" on the page, ".bin.gz" beside the engine. */ zipped?: string; caseId?: string; review?: boolean; lang?: Lang; /** Inside ClinicalCraft: one case, no picker. */ inside?: boolean; onStep?: (interventionId: string) => void; onFound?: (findingId: string) => void; onEnd?: () => void }
-export interface Mounted { dispose(): void; resize(): void; pause(on: boolean): void; go(p: Place): Promise<void>; /** What to put back after a reload. */ state(): { caseId: string; review: boolean; lang: Lang } }
+export interface Options { assets: string; /** How the packed scenes are named where they are served: ".bin" on the page, ".bin.gz" beside the engine. */ zipped?: string; caseId?: string; review?: boolean; lang?: Lang; /** Inside ClinicalCraft: one case, no picker. */ inside?: boolean; onStep?: (interventionId: string) => void; onFound?: (findingId: string) => void; /** One of the case's own questions was put to the patient. */ onAsked?: (historyId: string) => void; /** Begin on foot (the default) or at the close-up view. */ foot?: boolean; onEnd?: () => void }
+export interface Mounted { dispose(): void; resize(): void; pause(on: boolean): void; go(p: Place): Promise<void>; /** What to put back after a reload. */ state(): { caseId: string; review: boolean; lang: Lang }; /** For the tests. */ feet?: Feet; stage?: Stage }
 
 export function mount(root: HTMLElement, o: Options): Mounted {
   let lang: Lang = o.lang ?? (navigator.language?.startsWith("zh") ? "zh" : "en"), facts = CASES.find((c) => c.id === (o.caseId ?? "tcm-sg-lbp-01")) ?? CASES[0], review = !!o.review, place: Place = "look", work: Work | null = null, turn = 0, stage: Stage;
@@ -36,8 +37,9 @@ export function mount(root: HTMLElement, o: Options): Mounted {
     say: (x, tone) => { say.textContent = t(x); say.dataset.tone = tone ?? ""; say.classList.add("on"); },
     step: (id) => { const a = facts.acts[id]; if (!done.has(id)) { done.set(id, a?.name ?? { en: id, zh: id }); record(); } if (a || id.startsWith("acu") || id === "tuina" || id === "dispense") o.onStep?.(id); },
     found: (x?: Exam) => { if (x && !done.has(x.id)) { done.set(x.id, x.how); record(); o.onFound?.(x.id); } },
-    refresh: () => draw(),
+    refresh: () => draw(), go: (p) => void go(p as Place),
   };
+  const feet = new Feet(root.querySelector(".scene")!, desk); feet.on = o.foot ?? true; feet.onasked = (id) => o.onAsked?.(id);
   const record = (): void => { rec.replaceChildren(h("summary", { text: `${t(T("Done in this visit", "本次已完成"))} (${done.size})` }), h("ul", {}, [...done.values()].map((x) => h("li", { text: t(x) })))); };
   /** The panel again, with the focus left where it was. */
   function draw(): void {
@@ -47,21 +49,22 @@ export function mount(root: HTMLElement, o: Options): Mounted {
   }
   function bar(): void {
     nav.setAttribute("aria-label", t(T("Places", "诊室"))); nav.replaceChildren(...PLACES.filter((p) => p.when(facts, review)).map((p) => h("button", { type: "button", "aria-current": p.id === place ? "page" : false, text: t(p.t), onclick: () => void go(p.id) })));
-    const pick = h("select", { id: "case", "aria-label": t(T("Case", "病例")), onchange: (e: Event) => { facts = CASES.find((c) => c.id === (e.target as HTMLSelectElement).value)!; review = false; done.clear(); void go("look"); } }, CASES.map((c) => h("option", { value: c.id, selected: c === facts, text: t(c.title) })));
-    top.replaceChildren(h("div", { class: "name" }, h("h1", { text: "TCMCraft Studio" }), h("button", { type: "button", id: "lang", lang: lang === "en" ? "zh" : "en", text: lang === "en" ? "中文" : "English", onclick: () => { lang = lang === "en" ? "zh" : "en"; root.lang = lang; bar(); record(); draw(); say.classList.remove("on"); } }), o.onEnd ? h("button", { type: "button", id: "end", text: t(T("Back to the clinic", "返回诊所")), onclick: () => o.onEnd!() }) : null),
-      o.inside ? "" : pick, o.inside ? "" : choice([{ v: "0", t: t(T("First visit", "初诊")) }, { v: "1", t: t(T("Review", "复诊")) }], review ? "1" : "0", (v) => { review = v === "1"; void go(PLACES.find((p) => p.id === place)!.when(facts, review) ? place : "tongue"); }, t(T("Visit", "就诊"))));
+    const pick = h("select", { id: "case", "aria-label": t(T("Case", "病例")), onchange: (e: Event) => { facts = CASES.find((c) => c.id === (e.target as HTMLSelectElement).value)!; review = false; done.clear(); feet.again(true); void go("look"); } }, CASES.map((c) => h("option", { value: c.id, selected: c === facts, text: t(c.title) })));
+    top.replaceChildren(h("div", { class: "name" }, h("h1", { text: "TCMCraft Studio" }), h("button", { type: "button", id: "lang", lang: lang === "en" ? "zh" : "en", text: lang === "en" ? "中文" : "English", onclick: () => { lang = lang === "en" ? "zh" : "en"; root.lang = lang; bar(); record(); draw(); feet.again(); say.classList.remove("on"); } }), o.onEnd ? h("button", { type: "button", id: "end", text: t(T("Back to the clinic", "返回诊所")), onclick: () => o.onEnd!() }) : null),
+      o.inside ? "" : pick, o.inside ? "" : choice([{ v: "0", t: t(T("First visit", "初诊")) }, { v: "1", t: t(T("Review", "复诊")) }], review ? "1" : "0", (v) => { review = v === "1"; feet.again(true); void go(PLACES.find((p) => p.id === place)!.when(facts, review) ? place : "tongue"); }, t(T("Visit", "就诊"))));
   }
   async function go(p: Place): Promise<void> {
     place = p; const mine = ++turn; bar(); const w = PLACES.find((x) => x.id === p)!.make(desk); if (w instanceof HallWork) w.enter = (to) => void go(to as Place); const name = t(PLACES.find((x) => x.id === p)!.t); let mb = 0; const b0 = stage.bytes;
     const wait = h("p", { text: name }), bytes = h("small"); load.replaceChildren(wait, bytes); const slow = setTimeout(() => { if (mine === turn) load.classList.add("on"); }, 120); stage.onbytes = (n) => { mb = (n - b0) / 1048576; bytes.textContent = `${mb.toFixed(1)} MB`; };
     try {
       const scenes = await stage.load(w.names(), w.keep()); if (mine !== turn) return;
-      w.scenes = scenes; for (const s of scenes) for (const m of s.meshes) if (m.kind !== "deep") m.hidden = false; work = w; stage.show(scenes, w.view(), w); w.begin(); if (facts.id.endsWith("04") && review) red(w); draw(); say.classList.remove("on"); desk.say(w.hint()); stage.start();
+      w.scenes = scenes; for (const s of scenes) for (const m of s.meshes) if (m.kind !== "deep") m.hidden = false; work = w; stage.show(scenes, w.view(), w); w.begin(); feet.enter(w); if (facts.id.endsWith("04") && review) red(w); draw(); say.classList.remove("on"); desk.say(w.hint()); stage.start();
     } catch (e) { if (mine === turn) { load.classList.add("on"); clearTimeout(slow); load.replaceChildren(h("p", { text: t(T("This room did not load.", "场景未能载入。")) }), h("button", { type: "button", text: t(T("Try again", "重试")), onclick: () => void go(p) })); } console.error(e); return; }
     clearTimeout(slow); load.classList.remove("on");
   }
   function red(_: Work): void { /* the reaction case's skin is shown on its tongue and in words; its back is not needled again */ }
+  stage.onframe = (_, dt) => feet.tick(dt);
   const ro = new ResizeObserver(() => stage.resize()); ro.observe(canvas); const vis = (): void => stage.pause(document.hidden); document.addEventListener("visibilitychange", vis);
   root.lang = lang; record(); const ready = go(review ? "tongue" : o.inside ? "look" : "hall"); void ready;
-  return { dispose() { ro.disconnect(); document.removeEventListener("visibilitychange", vis); stage.dispose(); root.replaceChildren(); }, resize: () => stage.resize(), pause: (on) => stage.pause(on), go, state: () => ({ caseId: facts.id, review, lang }) };
+  return { dispose() { ro.disconnect(); document.removeEventListener("visibilitychange", vis); feet.dispose(); stage.dispose(); root.replaceChildren(); }, resize: () => stage.resize(), pause: (on) => stage.pause(on), go, feet, stage, state: () => ({ caseId: facts.id, review, lang }) };
 }

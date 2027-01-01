@@ -35,10 +35,26 @@ export class Library {
   }
 }
 
+const LOW = 0.12, HIGH = 1.78;
+/** Where a triangle stands between the shins and the top of the head: marked along it, no further apart than a square. */
+export function standing(v: (i: number) => V3, idx: ArrayLike<number>, out: [number, number][]): void {
+  const seen = new Set<number>(), put = (x: number, y: number): void => { const k = Math.round(x / 0.04) * 100003 + Math.round(y / 0.04); if (!seen.has(k)) { seen.add(k); out.push([x, y]); } };
+  const go = (a: V3, b: V3, c: V3, deep: number): void => {
+    if (Math.min(a[2], b[2], c[2]) > HIGH || Math.max(a[2], b[2], c[2]) < LOW) return;
+    const ab = Math.hypot(a[0] - b[0], a[1] - b[1]), bc = Math.hypot(b[0] - c[0], b[1] - c[1]), ca = Math.hypot(c[0] - a[0], c[1] - a[1]), m = Math.max(ab, bc, ca);
+    const tall = Math.max(a[2], b[2], c[2]) - Math.min(a[2], b[2], c[2]), partly = tall > 0.3 && (Math.max(a[2], b[2], c[2]) > HIGH || Math.min(a[2], b[2], c[2]) < LOW);
+    if ((m < 0.045 && !partly) || deep > 14) { put((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3); put(a[0], a[1]); return; }
+    const e = (p: V3, q: V3): number => Math.hypot(p[0] - q[0], p[1] - q[1], partly ? p[2] - q[2] : 0), x = e(a, b), y = e(b, c), z = e(c, a), h = (p: V3, q: V3): V3 => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
+    if (x >= y && x >= z) { const q = h(a, b); go(a, q, c, deep + 1); go(q, b, c, deep + 1); } else if (y >= z) { const q = h(b, c); go(a, b, q, deep + 1); go(a, q, c, deep + 1); } else { const q = h(c, a); go(a, b, q, deep + 1); go(q, b, c, deep + 1); }
+  };
+  for (let i = 0; i < idx.length; i += 3) go(v(idx[i]), v(idx[i + 1]), v(idx[i + 2]), 0);
+}
+
 export class Scene {
   dir = ""; meshes: Mesh[] = []; hair: Hair[] = []; mats: Record<string, MatDef> = {}; env: Env | null = null; meta: any = {};
   /** The light on the two eyeballs, lids and lashes in the way, side by side: his right half is the left eye. */
   eyeLight: { tex: WebGLTexture; top: number } | null = null;
+  /** Places on the floor that something in this scene stands over. */ stands: [number, number][] = [];
   async load(gl: GL, lib: Library, dir: string, keep: string[] = []): Promise<this> {
     this.dir = dir;
     const js = await lib.assets.json(`${dir}/scene.json`), buf = await lib.assets.bin(`${dir}/scene.bin.gz`);
@@ -81,11 +97,12 @@ export class Scene {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
     const m: Mesh = { name: d.name, kind: d.kind, vao, type: d.wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, lo: d.lo, ext: d.ext, count: d.ni, groups: d.groups, light: null, top: d.top ?? 1, morph, lit: d.vl !== undefined };
-    if (keep || d.kind === "skin" || d.kind === "tongue" || d.kind === "deep") { // always kept, as a scene is loaded once and any station may come to touch it
+    if (keep || d.kind === "skin" || d.kind === "tongue" || d.kind === "deep" || d.kind === "sleeve") { // always kept, as a scene is loaded once and any station may come to touch it
       m.verts = new Float32Array(d.nv * 3); m.normals = new Float32Array(d.nv * 3); m.faces = Uint32Array.from(idx);
       for (let i = 0; i < d.nv; i++) for (let k = 0; k < 3; k++) { m.verts[i * 3 + k] = d.lo[k] + (pos[i * 4 + k] / 65535) * d.ext[k]; m.normals[i * 3 + k] = nor[i * 4 + k] / 127; }
       if (d.uv !== undefined) m.uvs = new Float32Array(buf.slice(d.uv, d.uv + d.nv * 8));
     }
+    if (d.kind === "static" || d.kind === "cloth") standing((i) => [d.lo[0] + (pos[i * 4] / 65535) * d.ext[0], d.lo[1] + (pos[i * 4 + 1] / 65535) * d.ext[1], d.lo[2] + (pos[i * 4 + 2] / 65535) * d.ext[2]], idx, this.stands);
     this.meshes.push(m);
     if (d.sheet) m.light = picture(gl, await lib.assets.image(`${dir}/${d.sheet}.webp`), { aniso: 4 });
     if (d.sheet2) { m.light2 = picture(gl, await lib.assets.image(`${dir}/${d.sheet2}.webp`), { aniso: 4 }); m.top2 = d.top2; }

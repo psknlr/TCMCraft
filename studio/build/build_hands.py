@@ -237,6 +237,10 @@ for name, (kw, (kind, fs), tilt) in SHAPES.items():
     fold = .0030 * np.sin(t_ * 95 + 1.6 * np.sin(an_ * 1 + 1) + 2.2 * noise(co_, 14, 5)) * np.exp(-t_ / .16) + .0034 * fbm(co_, 11, 3, 9) + .0010 * fbm(co_, 45, 2, 4)
     sl.data.vertices.foreach_set("co", (co_ + rn_ * (fold * k_)[:, None]).astype(np.float32).reshape(-1))
     sl.data.update()
+    hv_ = V - a_[0]                                             # the arm inside it is drawn in, so that no skin comes through the cloth
+    ht_ = hv_ @ ax_
+    in_ = smooth(.008, .022, ht_)
+    V = V - (hv_ - ht_[:, None] * ax_) * (.16 * in_)[:, None]
     f, uv = m["f"], m["uv"]
     key = np.concatenate([f.reshape(-1, 1), np.round(uv.reshape(-1, 2) * 65535).astype(int)], 1)
     _, first, iv = np.unique(key, axis=0, return_index=True, return_inverse=True)

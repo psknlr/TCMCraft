@@ -10,6 +10,12 @@ import { handle, shaft, swab, tube } from "./shapes.ts";
 import type { Geo, Prop } from "../core/render.ts";
 import type { Mesh } from "../core/scene.ts";
 import type { Two } from "../data/types.ts";
+import { door, trolley } from "./trolley.ts";
+import { Arm } from "./arm.ts";
+import type { Dial, Thing } from "./walk.ts";
+import type { Deed } from "../hands/talk.ts";
+
+const CART: V3 = [-1.30, -1.00, 0], DOOR: V3 = [1.35, -2.295, 0];
 
 type Mark = { at: V3; n: V3; deep: V3 };
 type Tool = "feel" | "swab" | "needle" | "out" | "press";
@@ -19,22 +25,33 @@ export function sore(m: Record<string, Mark>, f: Field): { at: V3; n: V3 }[] {
   return [q(c - 0.047, y4 - 0.018), q(c - 0.023, y5 + 0.004), q(c + 0.047, y4 - 0.012)]; // over muscle, clear of the iliac crests
 }
 export abstract class BackWork extends Work {
-  field!: Field; marksOf!: Record<string, Mark>; body!: Mesh; protected hands: Record<string, Prop[]> = {}; protected aim: { p: V3; n: V3 } | null = null; protected smooth: { p: V3; n: V3 } | null = null; protected mm = 1; see = 0; protected toward: V3 = [1, 0, 0];
+  field!: Field; marksOf!: Record<string, Mark>; body!: Mesh; protected hands: Record<string, Prop[]> = {}; private readonly sleeves: Record<string, Mesh> = {}; private arm!: Arm; protected aim: { p: V3; n: V3 } | null = null; protected smooth: { p: V3; n: V3 } | null = null; protected mm = 1; see = 0; protected toward: V3 = [1, 0, 0];
   names(): string[] { return ["treat", "treat-tan", "hands"]; }
   keep(): string[] { return ["body", ...this.deep]; }
   private readonly deep = ["T10", "T11", "T12", "L1", "L2", "L3", "L4", "L5", "sacrum", "coccyx", "ilium.L", "ilium.R", "ischium.L", "ischium.R", "femur.L", "femur.R", "kidney.L", "kidney.R"];
   view(): View { const l = (this.meta("marks") as Record<string, Mark>)["sp-L4"].at; return { at: [l[0] - 0.02, l[1] + 0.02, l[2] - 0.02], yaw: -1.05, pitch: 0.86, dist: 0.95, fov: 32, limits: { yaw: [-2.6, 0.2], pitch: [0.28, 1.45], dist: [0.18, 1.5] } }; }
   begin(): void {
     this.body = this.mesh("body"); this.field = new Field(this.body); this.marksOf = this.meta("marks"); this.mm = this.meta("cun") * 1000;
-    const H = this.scenes.at(-1)!; for (const x of H.meshes) x.hidden = true;
-    for (const n of ["touch", "hold", "press", "roll"]) { const g = H.meshes.find((x) => x.name === n)!, c = H.meshes.find((x) => x.name === `${n}-sleeve`)!; this.hands[n] = [this.s.prop(this.s.meshGeo(g), { skin: `hands/${H.meta.skin.hand}` }, undefined, true), this.s.prop(this.s.meshGeo(c), { tile: "cotton", tint: [0.86, 0.88, 0.9], sheen: 0.2 }, undefined, true)]; }
-    const l = this.marksOf["sp-L4"].at; this.s.r.shadow = { at: l, from: [-0.5, -0.15, 1], size: 0.75 };
+    const H = this.scenes.at(-1)!; for (const x of H.meshes) x.hidden = true; this.arm = new Arm(this.s);
+    for (const n of ["touch", "hold", "press", "roll"]) { const g = H.meshes.find((x) => x.name === n)!, c = H.meshes.find((x) => x.name === `${n}-sleeve`)!; this.sleeves[n] = c; this.hands[n] = [this.s.prop(this.s.meshGeo(g), { skin: `hands/${H.meta.skin.hand}` }, undefined, true), this.s.prop(this.s.meshGeo(c), { tile: "cotton", tint: [0.86, 0.88, 0.9], sheen: 0.2 }, undefined, true)]; }
+    const l = this.marksOf["sp-L4"].at; this.s.r.shadow = { at: l, from: [-0.5, -0.15, 1], size: 0.75 }; this.cart = trolley(this.s, CART, 78); door(this.s, DOOR, Math.PI);
   }
-  protected touchAt(p: Touch): { p: V3; n: V3 } | null { return this.field.ray(p.from, p.dir); }
-  protected show(name: string | null, m?: M4): void { for (const [k, v] of Object.entries(this.hands)) for (const p of v) { p.hidden = k !== name; if (k === name && m) p.model = m; } }
+  protected cart!: ReturnType<typeof trolley>;
+  foot() { const l = (this.meta("marks") as Record<string, Mark>)["sp-L4"].at; return { at: [-0.72, l[1] - 0.05] as [number, number], face: l }; }
+  deeds(): Deed[] { return ["breathe", "sit"]; }
+  private lungs = 0;
+  asked(x: Deed): boolean { if (x === "breathe") { this.lungs = this.s.time + 9; return true; } if (x === "sit") { this.d.go("look"); return true; } return false; }
+  protected breathe(): void { const t = this.s.time; if (t < this.lungs) { const q = (9 - (this.lungs - t)) / 4.5; this.s.r.person.breath = 0.2 + 1.5 * (0.5 - 0.5 * Math.cos(q * 2 * Math.PI)); } }
+  protected ways(): Thing[] { const c = this.d.facts.acts, n = this instanceof NeedleWork; return [
+    { id: "door", at: [DOOR[0], DOOR[1] + 0.05, 1.2], r: 0.7, name: T("Back to the waiting hall", "回候诊大厅"), use: () => this.d.go("hall") },
+    ...(n && c.tuina ? [{ id: "other", at: [-1.42, 0.42, 0.46] as V3, r: 0.26, name: T("Work with your hands instead: tuina", "改做推拿"), use: () => this.d.go("tuina") }] : !n && c["acu-insert"] ? [{ id: "other", at: [CART[0], CART[1], 0.86] as V3, r: 0.34, name: T("Needle instead", "改做针刺"), use: () => this.d.go("needle") }] : [])]; }
+  /** What is carried, held up in view while it is not in use on him. */
+  protected carry(): { p: V3; z: V3; y: V3 } | null { const w = this.s.walker; if (!w.on) return null; const d = w.dir, r: V3 = [Math.cos(w.head), -Math.sin(w.head), 0], u = cross(r, d); return { p: [0, 1, 2].map((i) => w.eye[i] + d[i] * 0.52 + r[i] * 0.17 - u[i] * 0.17) as V3, z: unit([u[0] * 0.8 - d[0] * 0.6, u[1] * 0.8 - d[1] * 0.6, u[2] * 0.8 - d[2] * 0.6]), y: unit([d[0] - r[0] * 0.35, d[1] - r[1] * 0.35, d[2] * 0.6 + 0.2]) }; }
+  protected touchAt(p: Touch): { p: V3; n: V3 } | null { const q = this.field.ray(p.from, p.dir); return q && this.s.reaches(q.p, 1.3) ? q : null; }
+  protected show(name: string | null, m?: M4): void { for (const [k, v] of Object.entries(this.hands)) for (const p of v) { p.hidden = k !== name; if (k === name && m) p.model = m; } this.arm.join(name ? this.sleeves[name] : null, name ? this.hands[name][1] : null, 1); }
   protected follow(dt: number): { p: V3; n: V3 } | null {
-    if (!this.aim) { this.smooth = null; return null; } const a = this.aim, s = this.smooth ?? a, k = 1 - Math.exp(-dt * 22);
-    this.smooth = { p: mad(s.p, sub(a.p, s.p), k), n: unit(mad(s.n, sub(a.n, s.n), k)) }; const e = this.s.cam(this.s.view).eye, d = sub(this.smooth.p, e); const q = Math.hypot(d[0], d[1]) || 1, c = 0.5, o = 0.866; this.toward = [(d[0] * c - d[1] * o) / q, (d[0] * o + d[1] * c) / q, 0]; return this.smooth; // the arm comes in from the worker's right, not from the camera
+    this.s.r.shadow.size = this.s.walker.on ? 1.2 : 0.75; if (!this.aim) { this.smooth = null; return null; } const a = this.aim, s = this.smooth ?? a, k = 1 - Math.exp(-dt * 22);
+    this.smooth = { p: mad(s.p, sub(a.p, s.p), k), n: unit(mad(s.n, sub(a.n, s.n), k)) }; const e = this.s.cam(this.s.view).eye, d = this.s.walker.on ? sub(this.smooth.p, [e[0], e[1], 0]) : sub(this.smooth.p, e); const q = Math.hypot(d[0], d[1]) || 1, c = 0.5, o = 0.866; this.toward = [(d[0] * c - d[1] * o) / q, (d[0] * o + d[1] * c) / q, 0]; return this.smooth; // the arm comes in from the worker's right, not from the camera
   }
   leave(): void { this.aim = null; this.show(null); }
   /** What the fingertips meet there. Bones are the atlas's, fitted under this skin. */
@@ -57,7 +74,7 @@ export abstract class BackWork extends Work {
 
 const tint = { steel: [0.60, 0.61, 0.62] as V3, copper: [0.62, 0.32, 0.12] as V3 };
 export class NeedleWork extends BackWork {
-  tool: Tool = "feel"; se!: Session; ref: { key: string; at: V3 } | null = null; tilt = 0; long = 40; sel: Needle | null = null; shown = false; private turns = 0; private last = ""; private grip = 0; private pressing = false;
+  tool: Tool = "feel"; se!: Session; ref: { key: string; at: V3 } | null = null; tilt = 0; /** Which way it leans: 0 towards the feet, a quarter turn to his left. */ swing = 0; private spin = false; long = 40; sel: Needle | null = null; shown = false; private turns = 0; private last = ""; private grip = 0; private pressing = false;
   private g!: { handle: Geo; shaft: Geo; tube: Geo; swab: Geo }; private readonly sticks = new Map<number, Prop[]>(); private ghost: Prop[] = []; private ball!: Prop; private fig: ReturnType<typeof drawing> | null = null; private depth: Slider | null = null; private cut: { for: number; sig: string } = { for: 0, sig: "" };
   begin(): void {
     super.begin(); const pts = this.meta("points") as Record<string, { at: V3; n: V3 }>;
@@ -72,7 +89,7 @@ export class NeedleWork extends BackWork {
   }
   hint() { const s = this.se?.stage; return s === "ready" ? T("Start with your hands, the needles and the sharps bin.", "先做手卫生，备针和锐器盒。") : this.tool === "feel" ? T("Feel along the back. Hip bones give you L4; count spines up from there.", "循按腰背：髂嵴定第4腰椎，再向上数棘突。") : this.tool === "needle" ? T("Touch a clean place to set the tube and tap the needle in.", "在已消毒处放置套管并叩针。") : this.tool === "swab" ? T("Swab each place before its needle.", "每个进针处先消毒。") : this.tool === "out" ? T("Touch each needle to take it out.", "逐一点按出针。") : T("Hold on the bleeding point.", "按住出血点。"); }
   /** The needle's line: upright to the skin, leaned by `tilt` degrees towards the feet. */
-  private line(n: V3): V3 { const x = unit(cross(n, [0, 1, 0])); const m = turn(x, (-this.tilt * Math.PI) / 180), d = mul(n, -1); return unit([m[0] * d[0] + m[4] * d[1] + m[8] * d[2], m[1] * d[0] + m[5] * d[1] + m[9] * d[2], m[2] * d[0] + m[6] * d[1] + m[10] * d[2]]); }
+  private line(n: V3): V3 { const x0 = unit(cross(n, [0, 1, 0])), y0 = cross(n, x0), sw = (this.swing * Math.PI) / 180, x = unit(add(mul(x0, Math.cos(sw)), mul(y0, Math.sin(sw)))); const m = turn(x, (-this.tilt * Math.PI) / 180), d = mul(n, -1); return unit([m[0] * d[0] + m[4] * d[1] + m[8] * d[2], m[1] * d[0] + m[5] * d[1] + m[9] * d[2], m[2] * d[0] + m[6] * d[1] + m[10] * d[2]]); }
   private stick(q: { at: V3; dir: V3; depth: number; long: number }, p: Prop[]): void {
     const up = mul(q.dir, -1), out = (q.long - q.depth) / 1000, m = along(q.at, up), thick = Math.max(0.00015, len(sub(this.s.cam(this.s.view).eye, q.at)) * 0.00042), k = m.slice(); for (let i = 0; i < 3; i++) { k[i] *= thick; k[4 + i] *= thick; k[8 + i] *= out; }
     p[0].model = k; const g = along(mad(q.at, up, out), up); p[1].model = scaled(g, 1); p[0].hidden = p[1].hidden = false;
@@ -85,7 +102,21 @@ export class NeedleWork extends BackWork {
     if (this.shown) for (const s of this.se.left.slice(0, 6)) R.marks.push({ at: s.at, r: 0.0065, c: [0.05, 0.30, 0.26], a: -0.8 });
     if (this.ref) R.marks.push({ at: this.ref.at, r: 0.0045, c: [0.45, 0.12, 0.30], a: -0.7 });
   }
+  things(): Thing[] {
+    const s = this.se, c = this.cart, o: Thing[] = this.ways(), put = (id: string, k: keyof typeof c, name: Two, use: () => void): void => { o.push({ id, at: c[k], r: 0.09, name, use }); }, ready = (k: "hands" | "pack" | "bin"): void => { const r = s.prepare(k); this.tell(r.say, r.tone); this.last = ""; this.d.refresh(); };
+    if (s.stage === "ready") { put("hands", "hands", T("Clean my hands", "手卫生"), () => ready("hands")); put("pack", "pack", T("Open ten sterile needles", "打开10支无菌针"), () => ready("pack")); put("bin", "bin", T("Bring the sharps bin to hand", "锐器盒就位"), () => ready("bin")); }
+    if (s.stage === "insert") { if (this.tool !== "swab") put("swab", "swab", T("Pick up a swab", "取消毒棉球"), () => this.set("swab")); if (this.tool !== "needle") put("needle", "pack", T("Pick up a needle", "取针"), () => this.set("needle")); if (this.tool !== "feel") put("down", "bin", T("Put it down and use bare fingers", "放下，用手循按"), () => this.set("feel")); }
+    return o;
+  }
+  dials(): Dial[] {
+    const s = this.se, q = this.sel, mm = (v: number): string => `${v.toFixed(1)} mm`; if (!s || s.stage !== "insert") return [];
+    if (q && !q.out && s.needles.includes(q)) return [{ id: "deep", name: T("Depth", "深度"), min: 3, max: q.long - 5, step: 0.5, get: () => q.depth, set: (v) => { const r = s.push(q, v); this.depth?.set(q.depth); this.tell(r.say, r.tone); this.section(); }, show: mm, keys: ["KeyF", "KeyR"] }];
+    return this.tool === "needle" ? [{ id: "lean", name: T("Lean", "倾斜"), min: 0, max: 45, step: 1, get: () => this.tilt, set: (v) => { this.tilt = v; }, show: (v) => `${v.toFixed(0)}°`, keys: ["KeyF", "KeyR"] }, { id: "swing", name: T("Which way", "方向"), min: -180, max: 180, step: 5, get: () => this.swing, set: (v) => { this.swing = v; }, show: (v) => this.d.t(Math.abs(v) < 45 ? T("to the feet", "向足") : Math.abs(v) > 135 ? T("to the head", "向头") : v > 0 ? T("to his left", "向其左") : T("to his right", "向其右")), keys: ["KeyZ", "KeyX"] }] : [];
+  }
+  /** Held: turn the chosen needle, press on a bleeding point, or do what the tool does where you look. */
+  hold(on: boolean): void { const q = this.sel; this.spin = on && !!q && !q.out && !q.deqi && this.se.stage === "insert"; if (this.spin) return; if (on && this.s.walker.on) this.down(this.s.touch(0.5, 0.5, 0, 0, true)); else if (!on) this.up(); }
   tick(dt: number): void {
+    this.breathe(); if (this.spin && this.sel) { this.turns += dt * 1.1; const r = this.se.twirl(this.sel, this.turns); this.tell(r.say, r.tone); if (this.sel.deqi) { this.spin = false; this.sel = null; this.d.refresh(); } }
     const a = this.follow(dt); this.s.r.xray = this.see * 0.9; for (const g of this.ghost) g.hidden = true; this.ball.hidden = true; const pr = this.s.r.press; pr.depth = 0;
     if (a) {
       const y = this.toward;
@@ -95,7 +126,10 @@ export class NeedleWork extends BackWork {
       else if (this.tool === "press") { this.show("press", hold(a.p, a.n, y, false, this.pressing ? -0.002 : 0.004)); if (this.pressing) { pr.at = a.p; pr.radius = 0.016; pr.dir = mul(a.n, -1); pr.depth = 0.004; const r = this.se.press(a.p, dt * 10); this.tell(r.say, r.tone); if (!this.se.bleed) { this.pressing = false; this.d.refresh(); } } }
       else if (this.tool === "out") this.show("hold", hold(mad(a.p, a.n, 0.024), a.n, y));
       else this.show(null);
-    } else this.show(null);
+    } else {
+      const c = this.tool === "swab" || (this.tool === "needle" && this.se.stage === "insert") || this.tool === "out" ? this.carry() : null; if (!c) this.show(null);
+      else { this.show("hold", hold(c.p, c.z, c.y)); if (this.tool === "swab") { this.ball.hidden = false; this.ball.model = along(mad(c.p, c.z, -0.010), c.z); } else if (this.tool === "needle") this.stick({ at: mad(c.p, c.z, -0.026), dir: mul(c.z, -1), depth: 0, long: this.long }, this.ghost); }
+    }
     this.grip = Math.max(0, this.grip - dt);
     if (this.se.stage === "retain" && this.running) { const was = Math.floor(this.se.minutes); this.se.pass(dt * 1.0); if (Math.floor(this.se.minutes) !== was) { const o = document.getElementById("clock"); if (o) o.textContent = this.clock(); if (this.se.minutes >= 20) { this.running = false; this.tell(T("Twenty minutes are up.", "20分钟到。"), "good"); this.d.refresh(); } } }
     this.dress();
@@ -161,17 +195,20 @@ export class NeedleWork extends BackWork {
 }
 
 export class TuinaWork extends BackWork {
-  tu!: Tuina; force = 0.5; private was: V3 | null = null; private speed = 0; private held = false; private last = "";
+  tu!: Tuina; force = 0.5; /** Rolls a second. */ pace = 2; private phase = 0; private was: V3 | null = null; private speed = 0; private held = false; private last = "";
   begin(): void { super.begin(); this.tu = new Tuina((id) => this.d.step(id)); this.d.found(this.d.review ? this.d.facts.review.back : this.d.facts.first.back); }
+  things(): Thing[] { return this.ways(); }
+  dials(): Dial[] { return [{ id: "force", name: T("Pressure", "力度"), min: 0, max: 1, step: 0.03, get: () => this.force, set: (v) => { this.force = v; const i = document.getElementById("force") as HTMLInputElement | null; if (i) { i.value = String(v); i.dispatchEvent(new Event("input")); } }, show: (v) => `${this.d.t(v < 0.28 ? T("light", "轻") : v < 0.82 ? T("firm", "适中") : T("too hard", "过重"))} ${Math.round(v * 100)}`, keys: ["KeyF", "KeyR"] }, { id: "pace", name: T("Rolls a second", "每秒滚动"), min: 0.4, max: 4, step: 0.1, get: () => this.pace, set: (v) => { this.pace = v; }, show: (v) => v.toFixed(1), keys: ["KeyZ", "KeyX"] }]; }
+  hold(on: boolean): void { if (on && this.s.walker.on) this.down(this.s.touch(0.5, 0.5, 0, 0, true)); else this.up(); }
   hint() { return T("Hold and roll along the muscles beside the spine, both sides, from the ribs to the hips.", "按住并沿两侧椎旁肌来回滚动，自肋下至髋部。"); }
   tick(dt: number): void {
-    const a = this.follow(dt), pr = this.s.r.press; pr.depth = 0; if (!a) { this.show(null); return; }
+    this.breathe(); this.phase += dt * this.pace * 6.283; if (this.held && this.s.held) this.aim = this.touchAt(this.s.touch(0.5, 0.5)); const a = this.follow(dt), pr = this.s.r.press; pr.depth = 0; if (!a) { this.show(null); return; }
     const v = this.was ? len(sub(a.p, this.was)) / Math.max(dt, 0.004) : 0; this.was = a.p; this.speed += (v - this.speed) * Math.min(1, dt * 6);
-    const sway = Math.sin(this.s.time * 12.6) * (this.held ? 0.35 : 0.08), y = this.toward, k = turn(y, sway), n: V3 = unit([k[0] * a.n[0] + k[4] * a.n[1] + k[8] * a.n[2], k[1] * a.n[0] + k[5] * a.n[1] + k[9] * a.n[2], k[2] * a.n[0] + k[6] * a.n[1] + k[10] * a.n[2]]);
+    const sway = Math.sin(this.phase) * (this.held ? 0.35 : 0.08), y = this.toward, k = turn(y, sway), n: V3 = unit([k[0] * a.n[0] + k[4] * a.n[1] + k[8] * a.n[2], k[1] * a.n[0] + k[5] * a.n[1] + k[9] * a.n[2], k[2] * a.n[0] + k[6] * a.n[1] + k[10] * a.n[2]]);
     this.show("roll", hold(a.p, n, y, false, this.held ? -0.003 - this.force * 0.004 : 0.006));
     if (this.held) {
       pr.at = a.p; pr.radius = 0.030; pr.dir = mul(a.n, -1); pr.depth = 0.003 + this.force * 0.010;
-      const m = this.marksOf, mm = (a.p[0] - m["sp-L4"].at[0]) * 1000, y0 = m["sp-L2"].at[1], y1 = m["psis.L"].at[1], r = this.tu.work(Math.sign(mm), mm, (a.p[1] - y0) / (y1 - y0), this.force, this.speed > 0.02, dt * 0.75);
+      const m = this.marksOf, mm = (a.p[0] - m["sp-L4"].at[0]) * 1000, y0 = m["sp-L2"].at[1], y1 = m["psis.L"].at[1], r = this.tu.work(Math.sign(mm), mm, (a.p[1] - y0) / (y1 - y0), this.force, this.speed > 0.02 && this.pace >= 0.8, dt * 0.75);
       if (r.say.en !== this.last) { this.last = r.say.en; this.d.say(r.say, r.tone); const o = document.getElementById("mins"); if (o) o.textContent = this.mins(); }
       if (this.tu.finished) this.d.refresh();
     }

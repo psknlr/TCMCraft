@@ -1,7 +1,8 @@
 /** The window onto the clinic: loads scenes, keeps the camera, hands pointer moves to whoever is at work. */
 import { Renderer, type Cam, type Geo, type Look, type Prop, type Shape } from "../core/render.ts";
 import { type Assets, Library, type Mesh, Scene } from "../core/scene.ts";
-import { clamp, cross, damp, identity, len, mad, sub, unit, type M4, type V3, frame } from "../core/math.ts";
+import { Floor, Walker } from "./walk.ts";
+import { add, clamp, cross, damp, identity, len, mad, sub, unit, type M4, type V3, frame } from "../core/math.ts";
 
 export interface View { at: V3; yaw: number; pitch: number; dist: number; fov?: number; aperture?: number; /** What is kept sharp, when it is not the middle of the view. */ sharp?: V3; near?: number; limits?: { yaw: [number, number]; pitch: [number, number]; dist: [number, number]; pan?: number } }
 export interface Touch { from: V3; dir: V3; x: number; y: number; down: boolean; dx: number; dy: number }
@@ -31,7 +32,8 @@ export function net(base: string, got: (bytes: number) => void, zipped = ".bin")
 export class Stage {
   readonly gl: WebGL2RenderingContext; readonly r: Renderer; readonly lib: Library; station: Station | null = null;
   view: View = { at: [0, 0, 1], yaw: 0, pitch: 0.2, dist: 1.4 }; private now: View = { ...this.view };
-  onframe: ((ms: number) => void) | null = null; time = 0; frameMs = 16; quality = 1; paused = false; still = false;
+  onframe: ((ms: number, dt: number) => void) | null = null; time = 0; frameMs = 16; quality = 1; paused = false; still = false;
+  /** On foot, when `walker.on`. */ readonly walker = new Walker(); /** A short press that no station took, while on foot. */ ontap: ((p: Touch) => void) | null = null; /** The pointer is held to the middle of the view. */ held = false;
   private readonly scenes = new Map<string, Promise<Scene>>(); private raf = 0; private last = 0; private gone = false;
   private readonly drag = new Map<number, { x: number; y: number }>(); private mode: "none" | "work" | "turn" | "pinch" = "none"; private pinch = 0;
   readonly canvas: HTMLCanvasElement; private readonly off: (() => void)[] = []; bytes = 0; onbytes: ((n: number) => void) | null = null;
@@ -50,9 +52,16 @@ export class Stage {
   }
   show(scenes: Scene[], view: View, station: Station | null): void {
     this.station?.end?.(); this.r.scenes = scenes; this.r.props = []; this.r.marks = []; this.r.press = { ...this.r.press, depth: 0, line: undefined }; this.r.lamp.power = 0; this.r.tongue = null; this.r.xray = 0; this.r.wb = [1, 1, 1]; this.r.exposure = 1; this.r.vignette = 0.3;
-    this.r.person = { breath: 0, blink: 0, speak: 0, gaze: [0, -1, 0], pupil: 0.32, turn: identity() };
+    this.r.person = { breath: 0, blink: 0, speak: 0, gaze: [0, -1, 0], pupil: 0.32, turn: 0 };
     this.go(view, true); this.station = station;
   }
+  /** Stand in this room on foot: near `from`, looking at `to`. The same room keeps one's place. */
+  stand(from: [number, number], to: V3, seat = false): void {
+    const a = this.r.scenes.find((s) => s.env && s.meshes.some((m) => m.kind === "static")); if (!a) { this.walker.on = false; return; }
+    this.walker.enter(a.dir, new Floor(a.env!.box, this.r.scenes), from, to, seat); this.walker.on = true;
+  }
+  /** Whether a hand gets there from where one stands. */
+  reaches(p: V3, far = 1.25): boolean { return !this.walker.on || Math.hypot(...sub(p, this.walker.eye)) < far; }
   go(v: View, cut = false): void { this.view = { ...v, at: [...v.at] }; if (cut || this.still) this.now = { ...this.view, at: [...v.at] }; }
   /** The view never backs out through a wall. */
   private within(at: V3, dir: V3, dist: number): number {
@@ -60,7 +69,9 @@ export class Stage {
     for (const i of [0, 1]) { const q = at[i] + dir[i] * dist, lo = b[0][i] + 0.12, hi = b[1][i] - 0.12; if (q < lo && dir[i] < 0) dist = Math.max(0.1, (lo - at[i]) / dir[i]); else if (q > hi && dir[i] > 0) dist = Math.max(0.1, (hi - at[i]) / dir[i]); }
     return dist;
   }
-  cam(v0: View): Cam { const c = Math.cos(v0.pitch), dir: V3 = [Math.sin(v0.yaw) * c, -Math.cos(v0.yaw) * c, Math.sin(v0.pitch)], v = { ...v0, dist: this.within(v0.at, dir, v0.dist) }; const s = v.sharp, f = s ? v.dist - (s[0] - v.at[0]) * dir[0] - (s[1] - v.at[1]) * dir[1] - (s[2] - v.at[2]) * dir[2] : v.dist; return { eye: mad(v.at, dir, v.dist), at: v.at, fov: ((v.fov ?? 32) * Math.PI) / 180, near: v.near ?? 0.03, far: 14, focus: f, aperture: v.aperture ?? 0 }; }
+  cam(v0: View): Cam {
+    const w = this.walker; if (w.on && (v0 === this.view || v0 === this.now)) { const eye = w.eye, d = w.dir, s = v0.sharp, f = s ? (s[0] - eye[0]) * d[0] + (s[1] - eye[1]) * d[1] + (s[2] - eye[2]) * d[2] : 9; return { eye, at: add(eye, d), fov: (w.fov * Math.PI) / 180, near: 0.05, far: 14, focus: f, aperture: s && f > 0.2 && f < 1.3 ? 0.007 : 0 }; }
+    const c = Math.cos(v0.pitch), dir: V3 = [Math.sin(v0.yaw) * c, -Math.cos(v0.yaw) * c, Math.sin(v0.pitch)], v = { ...v0, dist: this.within(v0.at, dir, v0.dist) }; const s = v.sharp, f = s ? v.dist - (s[0] - v.at[0]) * dir[0] - (s[1] - v.at[1]) * dir[1] - (s[2] - v.at[2]) * dir[2] : v.dist; return { eye: mad(v.at, dir, v.dist), at: v.at, fov: ((v.fov ?? 32) * Math.PI) / 180, near: v.near ?? 0.03, far: 14, focus: f, aperture: v.aperture ?? 0 }; }
   geo(s: Shape): Geo { return this.r.geo(s); }
   meshGeo(m: Mesh): Geo { return { vao: m.vao, count: m.count, lo: m.lo, ext: m.ext, type: m.type }; }
   prop(geo: Geo, look: Look, model: M4 = identity(), hidden = false): Prop { const p: Prop = { geo, look, model, hidden }; this.r.props.push(p); return p; }
@@ -79,6 +90,7 @@ export class Stage {
     const n = this.now, v = this.view, k = 7;
     n.yaw = damp(n.yaw, v.yaw, k, dt); n.pitch = damp(n.pitch, v.pitch, k, dt); n.dist = damp(n.dist, v.dist, k, dt); n.fov = damp(n.fov ?? 32, v.fov ?? 32, k, dt); n.near = v.near; n.aperture = v.aperture; n.sharp = v.sharp;
     for (let i = 0; i < 3; i++) n.at[i] = damp(n.at[i], v.at[i], k, dt);
+    if (this.walker.on) { this.walker.still = this.still; this.walker.step(dt); }
     this.r.cam = this.cam(n);
     // breathing 14 a minute, a blink every few seconds
     const p = this.r.person, b = (this.time * 14) / 60; p.breath = this.still ? 0.3 : 0.5 - 0.5 * Math.cos(2 * Math.PI * (b % 1) ** 0.85);
@@ -86,7 +98,7 @@ export class Stage {
     p.blink = this.still ? 0 : Math.max(shut(this.time % 3.9), shut((this.time + 1.7) % 9.3));
     this.station?.tick?.(dt, this.time);
     if (this.canvas.width) { this.resize(); this.r.draw(this.time); }
-    this.onframe?.(this.frameMs);
+    this.onframe?.(this.frameMs, dt);
   }
   private slow = 0; private quick = 0;
   private adapt(ms: number): void { // draw fewer picture elements when the machine cannot keep up
@@ -99,24 +111,28 @@ export class Stage {
   private listen(): void {
     const c = this.canvas; if (!c.addEventListener) return;
     const on = (n: string, f: (e: any) => void, o?: AddEventListenerOptions): void => { c.addEventListener(n, f, o); this.off.push(() => c.removeEventListener(n, f, o)); };
+    let tapped = { t: 0, d: 0 };
     const at = (e: PointerEvent): [number, number] => { const b = c.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
     on("contextmenu", (e: Event) => e.preventDefault());
     on("pointerdown", (e: PointerEvent) => {
       const [x, y] = at(e); c.setPointerCapture?.(e.pointerId); this.drag.set(e.pointerId, { x, y });
       if (this.drag.size === 2) { if (this.mode === "work") this.station?.up?.(this.touch(x, y)); this.mode = "pinch"; const [a, b] = [...this.drag.values()]; this.pinch = Math.hypot(a.x - b.x, a.y - b.y); return; }
+      tapped = { t: performance.now(), d: 0 };
+      if (this.held) { const q = this.touch(0.5, 0.5, 0, 0, true); this.mode = this.station?.down?.(q) ? "work" : "turn"; return; }
       this.mode = e.button === 2 || e.shiftKey || !this.station?.down?.(this.touch(x, y, 0, 0, true)) ? "turn" : "work";
     });
     on("pointermove", (e: PointerEvent) => {
-      const [x, y] = at(e), p = this.drag.get(e.pointerId), dx = p ? x - p.x : 0, dy = p ? y - p.y : 0; if (p) { p.x = x; p.y = y; }
+      if (this.held) { this.walker.look((e.movementX ?? 0) * 0.0024, (e.movementY ?? 0) * 0.0024); this.station?.move?.(this.touch(0.5, 0.5, 0, 0, this.mode === "work")); return; }
+      const [x, y] = at(e), p = this.drag.get(e.pointerId), dx = p ? x - p.x : 0, dy = p ? y - p.y : 0; if (p) { p.x = x; p.y = y; tapped.d += Math.abs(dx) + Math.abs(dy); }
       if (this.mode === "pinch" && this.drag.size === 2) { const [a, b] = [...this.drag.values()], d = Math.hypot(a.x - b.x, a.y - b.y); this.zoom(this.pinch / Math.max(d, 0.02)); this.pinch = d; this.turn(dx * 0.5, dy * 0.5); return; }
       if (this.mode === "turn" && p) this.turn(dx, dy); else this.station?.move?.(this.touch(x, y, dx, dy, this.mode === "work"));
     });
-    const up = (e: PointerEvent): void => { const [x, y] = at(e); this.drag.delete(e.pointerId); if (this.mode === "work") this.station?.up?.(this.touch(x, y)); if (!this.drag.size) this.mode = "none"; };
+    const up = (e: PointerEvent): void => { const [x, y] = at(e); this.drag.delete(e.pointerId); if (this.mode === "turn" && this.walker.on && tapped.d < 0.02 && performance.now() - tapped.t < 450) this.ontap?.(this.held ? this.touch(0.5, 0.5) : this.touch(x, y)); if (this.mode === "work") this.station?.up?.(this.touch(x, y)); if (!this.drag.size) this.mode = "none"; };
     on("pointerup", up); on("pointercancel", up); on("pointerleave", () => { if (!this.drag.size) this.station?.leave?.(); });
     on("wheel", (e: WheelEvent) => { e.preventDefault(); if (!this.station?.wheel?.(Math.sign(e.deltaY))) this.zoom(Math.exp(Math.sign(e.deltaY) * 0.09)); }, { passive: false });
   }
-  turn(dx: number, dy: number): void { const v = this.view, l = v.limits; v.yaw -= dx * 2.4; v.pitch += dy * 1.7; if (l) { v.yaw = clamp(v.yaw, ...l.yaw); v.pitch = clamp(v.pitch, ...l.pitch); } else v.pitch = clamp(v.pitch, -0.2, 1.4); }
-  zoom(k: number): void { const v = this.view, l = v.limits?.dist ?? [0.25, 3]; v.dist = clamp(v.dist * k, ...l); }
+  turn(dx: number, dy: number): void { if (this.walker.on) { this.walker.look(dx * -1.6, dy * -1.1); return; } const v = this.view, l = v.limits; v.yaw -= dx * 2.4; v.pitch += dy * 1.7; if (l) { v.yaw = clamp(v.yaw, ...l.yaw); v.pitch = clamp(v.pitch, ...l.pitch); } else v.pitch = clamp(v.pitch, -0.2, 1.4); }
+  zoom(k: number): void { if (this.walker.on) { this.walker.lens = clamp(this.walker.lens * k, 14, 62); return; } const v = this.view, l = v.limits?.dist ?? [0.25, 3]; v.dist = clamp(v.dist * k, ...l); }
   /** Slide the view over the scene, in metres. */
   slide(d: V3): void { const v = this.view; for (let i = 0; i < 3; i++) v.at[i] += d[i]; }
   dispose(): void { this.gone = true; cancelAnimationFrame(this.raf); this.station?.end?.(); this.off.forEach((f) => f()); this.gl.getExtension("WEBGL_lose_context")?.loseContext(); }

@@ -6,16 +6,33 @@ import { hit } from "../hands/solid.ts";
 import { add, clamp, cross, dot, mad, mul, sub, unit, type V3 } from "../core/math.ts";
 import { hold, type Touch, type View } from "./stage.ts";
 import type { Prop } from "../core/render.ts";
+import type { Mesh } from "../core/scene.ts";
+import { Arm } from "./arm.ts";
+import { Sitter } from "./sitter.ts";
+import { consultAsked, consultDeeds, consultThings } from "./look.ts";
+import type { Dial, Thing } from "./walk.ts";
+import type { Deed } from "../hands/talk.ts";
 
 /** How far in from the wrist's thumb side the artery runs, as a part of its width: 9 to 11 mm on these three wrists. In 19
  * dissected hands its palmar branch left it 9.4 mm (SD 1.1) from the styloid (Kasikcioglu 2024, doi 10.1007/s00276-024-03554-z). */
 const INSET = 0.2;
 export class PulseWork extends Work {
-  press = 0.35; across = 5; along = 6; beat!: Beat; taps: number[] = []; picked = new Map<string, string>(); private a!: V3; private r!: V3; private g!: V3; private hand!: Prop; private cuff!: Prop; private at0: V3 = [0, 0, 0]; private n0: V3 = [0, 0, 1];
+  press = 0.35; across = 5; along = 6; beat!: Beat; taps: number[] = []; picked = new Map<string, string>(); private a!: V3; private r!: V3; private g!: V3; private hand!: Prop; private cuff!: Prop; private arm!: Arm; private sleeve!: Mesh; private at0: V3 = [0, 0, 0]; private n0: V3 = [0, 0, 1];
   private readonly trace: number[][] = [[], [], []]; private fig: ReturnType<typeof drawing> | null = null; private said = false; now = 0;
   names(): string[] { return ["consult", "consult-back", `consult-${this.d.facts.who}`, "hands"]; }
   keep(): string[] { return ["body"]; }
   view(): View { this.where(); return { at: mad(this.g, this.a, 0.01), yaw: 0.95, pitch: 0.78, dist: 0.38, fov: 30, aperture: 0.006, limits: { yaw: [-0.9, 1.7], pitch: [0.3, 1.3], dist: [0.2, 0.8] } }; }
+  private readonly who = new Sitter();
+  foot() { this.where(); return { at: [-0.3, -1.3] as [number, number], face: this.g, seat: true }; }
+  things(): Thing[] { return consultThings(this, "pulse"); }
+  asked(x: Deed): boolean { return consultAsked(this, this.who, x); }
+  deeds(): Deed[] { return consultDeeds(this).filter((x) => x !== "wrist"); }
+  dials(): Dial[] { const t = this.d.t; return this.near ? [
+    { id: "press", name: T("Pressure", "指力"), min: 0, max: 1, step: 0.03, get: () => this.press, set: (v) => this.set(v), show: (v) => `${t(v < 0.34 ? T("light", "浮") : v < 0.67 ? T("middle", "中") : T("deep", "沉"))} ${Math.round(v * 100)}`, keys: ["KeyF", "KeyR"] },
+    { id: "along", name: T("Along the arm", "沿前臂"), min: -30, max: 34, step: 1, get: () => this.along, set: (v) => { this.along = v; }, show: (v) => `${v.toFixed(0)} mm`, keys: ["KeyZ", "KeyX"] },
+    { id: "across", name: T("Across the wrist", "横向"), min: -24, max: 12, step: 1, get: () => this.across, set: (v) => { this.across = v; }, show: (v) => `${v.toFixed(0)} mm`, keys: ["BracketLeft", "BracketRight"] },
+  ] : []; }
+  /** Close enough to the wrist to have a hand on it. */ private get near(): boolean { return this.s.reaches(this.g, 1.5); }
   get exam() { return this.d.review ? this.d.facts.review.pulse : this.d.facts.first.pulse; }
   /** The line of the artery, read from this wrist: guan lies level with the bony rise of the radius, 20 mm up from the
    * wrist joint, and the artery runs a fifth of the wrist's width in from its thumb side (see INSET). */
@@ -33,25 +50,25 @@ export class PulseWork extends Work {
   where3: { p: V3; n: V3; inset: number; width: number }[] = [];
   begin(): void {
     this.where(); this.beat = beatOf(this.exam?.finding.zh ?? ""); const H = this.scenes.at(-1)!, m = H.meshes.find((x) => x.name === "feel")!, c = H.meshes.find((x) => x.name === "feel-sleeve")!;
-    this.hand = this.s.prop(this.s.meshGeo(m), { skin: `hands/${H.meta.skin.hand}` }); this.cuff = this.s.prop(this.s.meshGeo(c), { tile: "cotton", tint: [0.86, 0.88, 0.9], sheen: 0.2 }); for (const x of H.meshes) x.hidden = true;
+    this.hand = this.s.prop(this.s.meshGeo(m), { skin: `hands/${H.meta.skin.hand}` }); this.cuff = this.s.prop(this.s.meshGeo(c), { tile: "cotton", tint: [0.86, 0.88, 0.9], sheen: 0.2 }); for (const x of H.meshes) x.hidden = true; this.sleeve = c; this.arm = new Arm(this.s);
     this.s.r.shadow = { at: this.g, from: [-0.3, -0.35, 1], size: 0.34 };
   }
   hint() { return T("Drag your fingers over the wrist until all three beat. Then press lighter and deeper.", "拖动手指，直到三指都感到搏动，再轻重取之。"); }
   private spot(k: number): V3 { return add(add(this.g, mul(this.a, (this.along - k) / 1000)), mul(this.r, this.across / 1000)); }
   tick(dt: number, t: number): void {
-    this.now = t; const b = [0, 1, 2].map((i) => felt(this.beat, i as 0, this.press, this.across, this.along, t));
+    this.now = t; const on = this.near; this.s.r.shadow.size = this.s.walker.on ? 0.8 : 0.34; this.hand.hidden = this.cuff.hidden = !on; this.who.tick(this.s, this.meta("eyes"), dt, t, this.g); if (!on) { this.arm.join(null, null, -1); this.s.r.press.depth = 0; this.trace.forEach((q) => { q.push(0); if (q.length > 240) q.shift(); }); if (t % 0.1 < 0.034) this.draw(); return; }
+    const b = [0, 1, 2].map((i) => felt(this.beat, i as 0, this.press, this.across, this.along, t));
     b.forEach((x, i) => { const q = this.trace[i]; q.push(x); if (q.length > 240) q.shift(); });
     const c = this.spot(0), z = this.n0, q = hit(this.mesh("body"), mad(c, z, 0.06), mul(z, -1), 0.15); if (q) { this.at0 = q.p; }
-    const deep = this.press * 0.0048 - 0.0004, throb = (b[0] + b[1] + b[2]) * 0.00022, m = hold(this.at0, z, mul(this.r, -1), true, -deep + throb); this.hand.model = m; this.cuff.model = m;
+    const deep = this.press * 0.0048 - 0.0004, throb = (b[0] + b[1] + b[2]) * 0.00022, m = hold(this.at0, z, mul(this.r, -1), true, -deep + throb); this.hand.model = m; this.cuff.model = m; this.arm.join(this.sleeve, this.cuff, -1);
     const p = this.s.r.press; p.at = this.at0; p.radius = 0.010; p.line = mul(this.a, 0.0155); p.dir = mul(z, -1); p.depth = Math.max(0, deep - throb);
-    this.s.r.person.gaze = [0.1, -1, -0.15]; void dt;
     if (!this.said && b[0] + b[1] + b[2] > 0.45) { this.said = true; this.d.say(T("You have it: three beats under three fingers.", "寸关尺三部均已触及。"), "good"); }
     if (!this.said || t % 0.1 < 0.034) this.draw();
   }
   private grab = false;
-  down(p: Touch): boolean { const q = hit(this.mesh("body"), p.from, p.dir, 2); this.grab = !!q && Math.hypot(...sub(q.p, this.g)) < 0.09; if (this.grab) this.move(p); return this.grab; }
+  down(p: Touch): boolean { const q = hit(this.mesh("body"), p.from, p.dir, 2); this.grab = !!q && this.near && Math.hypot(...sub(q.p, this.g)) < 0.09; if (this.grab) this.move(p); return this.grab; }
   move(p: Touch): void { if (!p.down || !this.grab) return; const q = hit(this.mesh("body"), p.from, p.dir, 2); if (!q) return; const d = sub(q.p, this.g); this.along = clamp(dot(d, this.a) * 1000, -30, 34); this.across = clamp(dot(d, this.r) * 1000, -24, 12); }
-  wheel(d: number): boolean { this.set(clamp(this.press - d * 0.04)); return true; }
+  wheel(d: number): boolean { if (!this.near) return false; this.set(clamp(this.press - d * 0.04)); return true; }
   private bar: ReturnType<typeof slider> | null = null;
   set(v: number): void { this.press = v; this.bar?.set(v); }
   tap(): void { const n = this.now; if (this.taps.length && n - this.taps.at(-1)! > 3) this.taps = []; this.taps.push(n); this.d.refresh(); }
