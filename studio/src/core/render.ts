@@ -156,7 +156,8 @@ export class Renderer {
     };
     for (const sc of this.scenes) for (const m of sc.meshes) {
       if (m.hidden || m.kind === "skin" || m.kind === "tongue" || m.kind === "deep" || m.kind === "glass" || m.kind === "tear") continue;
-      const fixed = m.kind === "static";
+      if (m.kind === "wall" && this.cam.eye[1] < m.lo[1] + m.ext[1] + 0.02) continue; // the wall behind the visitor, met only from inside
+      const fixed = m.kind === "static" || m.kind === "wall";
       p.m("uModel", ID).f("uLo", ...m.lo).f("uExt", ...m.ext).f("uMorph", this.person.breath * m.morph[0], this.person.blink * m.morph[1], this.person.speak * m.morph[2], 0).f("uBoxed", fixed ? 1 : 0);
       gl.bindVertexArray(m.vao);
       for (const g of m.groups) {

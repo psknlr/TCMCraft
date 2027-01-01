@@ -35,7 +35,7 @@ float L0; // the tongue's visible length in mm
 // thread-like papillae: a crowd of small cones, leaning to the throat. x: height, y: how near a tip
 vec2 filiform(vec2 q, float s) { vec2 p = q / s; p.y += 0.5 * mod(floor(p.x), 2.0); vec2 i = floor(p), f = fract(p); float m = 9.0, id = 0.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = h2(i + g) * 0.62 + 0.19; float d = length((g + o - f) * vec2(1.0, 0.82)); if (d < m) { m = d; id = h2(i + g + 7.3).x; } }
-  float t = smoothstep(0.62, 0.05, m); return vec2(t * (0.65 + 0.5 * id), t); }
+  float t = smoothstep(0.80, 0.0, m); return vec2(t * (0.65 + 0.5 * id), t); }
 // mushroom-like papillae: sparse round red domes, many at the tip and sides
 vec2 fungiform(vec2 q, float where_) { vec2 p = q / 1.75, i = floor(p), f = fract(p); vec2 r = vec2(0.0);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = h2(i + g + 31.7); if (h2(i + g + 91.1).x > where_) continue; float R = 0.17 + 0.10 * h2(i + g + 3.1).y; float d = length(g + o * 0.7 + 0.15 - f) / R; float k = smoothstep(1.0, 0.72, d); if (k > r.x) r = vec2(k, sqrt(max(0.0, 1.0 - d * d))); }
@@ -47,7 +47,7 @@ Sf surf(vec2 q) {
   float big = vnoise(vec3(q * 0.35, 1.0)) - 0.5, mid = vnoise(vec3(q * 1.1, 2.0)) - 0.5;
   o.reg = smoothstep(2.0, 16.0, s) * smoothstep(0.98, 0.60, ed + 0.10 * big) * (0.55 + 0.45 * smoothstep(12.0, 40.0, s)) * (0.85 + 0.6 * big + 0.35 * mid);
   o.scr = 0.0; for (int i = 0; i < uScrN; i++) { vec4 c = uScr[i]; o.scr = max(o.scr, smoothstep(c.w * 1.15, c.w * 0.85, abs(q.x - c.x) + 0.5 * mid) * smoothstep(c.y - 1.5, c.y, s) * smoothstep(c.z + 1.5, c.z, s)); }
-  vec2 fi = filiform(q + 0.12 * vec2(big, mid), 0.50); vec2 fu = fungiform(q, 0.16 + 0.55 * smoothstep(20.0, 2.0, s) + 0.35 * smoothstep(0.55, 0.9, ed));
+  vec2 fi = filiform(q * vec2(1.0, 0.86) + vec2(0.9 * big + 0.35 * mid, 0.9 * mid), 0.37); vec2 fu = fungiform(q, 0.16 + 0.55 * smoothstep(20.0, 2.0, s) + 0.35 * smoothstep(0.55, 0.9, ed));
   o.tip = fi.y; o.fun = fu.x; o.funh = fu.y;
   float lank = mix(0.10, 0.20, o.reg);
   o.h = fi.x * lank * (1.0 - fu.x) + fu.y * 0.20;
@@ -70,8 +70,8 @@ void main() {
     coat = uB.x * 0.80 * pow(clamp(c.reg, 0.0, 1.4), 2.2) * mix(mix(0.75, 1.0, greasy), 1.6 * between, fine) * (1.0 - 0.92 * c.fun * fine) * (1.0 - 0.94 * c.scr);
     yel = uB.z * smoothstep(17.0, 34.0, s) * (0.75 + 0.5 * n1) + uB.w * smoothstep(8.0, 26.0, s) * (0.65 + 0.55 * n1); coat += uB.w * 0.05 * c.reg * (1.0 - c.scr);
     alb = mixt(blood, coat, yel);
-    gr *= mix(1.0, 0.45, greasy * clamp(coat / 0.06, 0.0, 1.0)); gr *= fine * 0.75; // slime fills the gaps
-    alb *= mix(1.0, 0.72 + 0.36 * smoothstep(0.0, 0.7, max(c.tip, c.fun)), fine);
+    gr *= mix(1.0, 0.45, greasy * clamp(coat / 0.06, 0.0, 1.0)); gr *= fine * (0.42 + 0.35 * n2); // slime fills the gaps
+    alb *= mix(1.0, 0.86 + 0.20 * smoothstep(0.0, 0.9, max(c.tip, c.fun)) * (0.6 + 0.8 * n2), fine);
     rough = mix(0.58, 0.17, wet); rough = mix(rough, rough * 0.85, greasy * min(1.0, coat / 0.08));
   } else {
     // the under side: thin smooth lining, a vein each side of the fold, a fringe outside each vein

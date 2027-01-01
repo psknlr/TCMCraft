@@ -9,7 +9,7 @@ for (const f of ["index.html", "studio.css"]) fs.copyFileSync(`${root}/page/${f}
 fs.copyFileSync(`${root}/SOURCES.md`, `${D}/SOURCES.txt`);      // the licences ask that their notices travel with what was made from them
 const src = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? src(`${d}/${e.name}`) : [`${d}/${e.name}`])), code = src(root + "/src").map((f) => fs.readFileSync(f, "utf8")).join("\n");
 const tiles = new Set(["leather", ...[...code.matchAll(/tile: "(\w+)"/g)].map((m) => m[1])]), prints = new Set([...code.matchAll(/prints\/(\w+)/g)].map((m) => m[1])), put = (a, b = a) => { fs.mkdirSync(path.dirname(`${D}/assets/${b}`), { recursive: true }); fs.copyFileSync(`${A}/${a}`, `${D}/assets/${b}`); };
-const SCENES = ["lobby", "consult", "treat", "dispensary", "hands", "treat-tan", ...["tan", "lim", "ong"].flatMap((w) => ["consult-" + w, "face-" + w])];
+const SCENES = ["lobby", "consult", "consult-back", "dispensary-back", "treat", "dispensary", "hands", "treat-tan", ...["tan", "lim", "ong"].flatMap((w) => ["consult-" + w, "face-" + w])];
 for (const s of SCENES) {
   if (process.argv.includes("--partial") && !fs.existsSync(`${A}/${s}/scene.json`)) { console.error("missing " + s); continue; }
   const js = JSON.parse(fs.readFileSync(`${A}/${s}/scene.json`, "utf8")); put(`${s}/scene.json`); put(`${s}/scene.bin.gz`, `${s}/scene.bin`);

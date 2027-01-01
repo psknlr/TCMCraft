@@ -20,7 +20,7 @@ function figures(text: string): { width: number; height: number; data: Uint8Arra
 const FRONT: [number, number, number] = [0.377, 0.022, 0.195];
 export class DispenseWork extends Work {
   de!: Dispensing; version = 0; private slots!: [string, V3][]; private drawer!: Prop[]; private pull = 0; private open: { name: string; at: V3 } | null = null; private pile!: Prop; private bits!: Prop; private plate!: Prop; private pouring = 0; private hot = ""; private lcd!: Prop; private shown = ""; private amount = 0;
-  names(): string[] { return ["dispensary"]; }
+  names(): string[] { return ["dispensary", "dispensary-back"]; }
   view(): View { return { at: [0, 0.35, 1.18], yaw: 0, pitch: 0.10, dist: 1.62, fov: 42, near: 0.05, limits: { yaw: [-0.45, 0.45], pitch: [-0.05, 0.45], dist: [0.35, 1.9] } }; }
   private days(): number { const m = /(\d+)天/.exec(this.d.facts.rx[this.version].dose.zh) ?? /(\d+)天/.exec(this.d.facts.id.includes("lbp") ? "7天" : "14天"); return m ? Number(m[1]) : 7; }
   begin(): void {

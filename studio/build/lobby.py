@@ -4,25 +4,10 @@ import sys, time, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rooms import *
 from bakery import *
+from scipy.ndimage import median_filter
 
 X0, X1, Y0, Y1, H = -5.0, 5.0, -3.4, 3.4, 3.0
 DOORS = [("look", -3.45, "sign_room1"), ("pulse", -1.35, "sign_room2"), ("needle", .75, "sign_treat")]
-
-
-def door(x, sign_):
-    """A sliding door of slatted walnut in an oak frame, its sign above."""
-    w, h, y = .98, 2.12, Y1
-    o = [box((x + s * (w / 2 + .035), y - .03, h / 2), (.07, .10, h), "oak", .004, grain=2) for s in (-1, 1)]
-    o.append(box((x, y - .03, h + .035), (w + .14, .10, .07), "oak", .004, grain=0))
-    o.append(box((x, y - .02, h / 2), (w, .03, h), material("doorback", col=(.035, .075, .065), rough=.6), 0))
-    n = 15
-    for i in range(n):
-        o.append(box((x - w / 2 + (i + .5) * w / n, y - .045, h / 2), (.046, .022, h - .03), "walnut", .003, grain=2))
-    for z in (.10, h - .08, 1.02):
-        o.append(box((x, y - .052, z), (w, .024, .10), "walnut", .003, grain=0))
-    o.append(tube([(x + w / 2 - .12, y - .072, .92), (x + w / 2 - .12, y - .100, .94), (x + w / 2 - .12, y - .100, 1.20), (x + w / 2 - .12, y - .072, 1.22)], .008, "brass", 12))
-    o += [box((x, y - .020, h + .22), (.82, .018, .190), material("signback", col=(.86, .85, .82), rough=.5), .002), sheet((x, y - .0295, h + .22), .80, .178, pic(sign_, rough=.45), rot=(90, 0, 0))]
-    return o
 
 
 def bench(x, y, n=3, w=.56):
@@ -186,10 +171,10 @@ def split(o):
 def hall():
     G = {}
     win = (-2.35, 2.15, .99, 2.50)
-    G["room"], G["trim"] = split(shell(X0, X1, Y0, Y1, h=H, window=win, skip=("s",), dado=.95, floor="terrazzo") + lamps([(-2.4, -1.2), (.6, -1.2), (-2.4, 1.6), (.6, 1.6), (3.5, -.6)], .9, .3, 13, z=H))
+    G["room"], G["trim"] = split(shell(X0, X1, Y0, Y1, h=H, window=win, skip=("s",), dado=.95, floor="terrazzo", view=(9.0, 5.2)) + lamps([(-2.4, -1.2), (.6, -1.2), (-2.4, 1.6), (.6, 1.6), (3.5, -.6)], .9, .3, 13, z=H))
     dr = []
     for _, x, s in DOORS:
-        dr += door(x, s)
+        dr += slat_door(x, Y1, s)
     dr += chart_scroll((-2.40, Y1 - .004, 1.72), .34, 1.05)
     dr += [box((3.55, .62, 2.56), (1.50, .030, .36), material("signback", col=(.86, .85, .82), rough=.5), .004), sheet((3.55, .6035, 2.56), 1.49, .335, pic("sign_hall", rough=.45), rot=(90, 0, 0))]
     dr += [tube([(x, .62, 2.74), (x, .62, H)], .004, material("leg", "steel", rough=.28, metal=1), 6) for x in (2.95, 4.15)]
@@ -235,8 +220,19 @@ if __name__ == "__main__":
         o = objs[g]
         light_map(o)
         a = light(o, sz(size), int(sp * min(q, 1) + 4), margin=4)
+        if g == "room":                  # things that stand on a floor darken it where they meet it, more than so much soft light can show
+            bpy.context.scene.world.light_settings.distance = .55
+            k = denoise(bake(o, sz(size), 24, kind="AO", margin=4))[..., :1].clip(0, 1)
+            a = a.copy()
+            a[..., :3] = median_filter(a[..., :3], (3, 3, 1)) * (.25 + .75 * k ** .8)
         P.add(o, g, kind="static", top=save_light(a, f"{out}/{g}.webp"))
         print(f"[{time.time() - t0:5.0f}s] lit", g, flush=True)
+    o = join(behind(X0, X1, Y0, H, 1.2, glazed=True, dado=.95), "behind")
+    light_map(o)
+    a = light(o, sz(1280), int(28 * min(q, 1) + 4), margin=4)
+    P.add(o, "behind", kind="wall", top=save_light(a, f"{out}/behind.webp"))
+    print(f"[{time.time() - t0:5.0f}s] lit behind", flush=True)
+    o.hide_render = True
     eye = (.4, -.6, 1.45)
     a = panorama(eye, 512, int(96 * min(q, 1) + 16))
     sh_, sh9 = prefilter(a)

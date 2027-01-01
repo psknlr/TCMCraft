@@ -4,8 +4,9 @@ The clinic of this pack as a place to work in with your hands: look at the patie
 three lamps, feel the pulse at cun, guan and chi, needle a back by its bony landmarks, do tuina, and find,
 weigh and release the herbs. It runs on its own page, and as ClinicalCraft's hands-on window.
 
-**Everything here is synthetic and has not been reviewed by a clinician.** The people are invented; no real
-person's likeness was used. Findings, prescriptions, scoring and safety gates come from the pack's cases and
+**Everything here is synthetic and has not been reviewed by a clinician.** The people are invented: their heads are mixed from a
+scan-based face model and several photographed library characters, so that none is a likeness of a real person
+([SOURCES.md](SOURCES.md)). Findings, prescriptions, scoring and safety gates come from the pack's cases and
 are read from them, never restated: `node tools/facts.mjs --check` fails when they drift apart.
 
 ## What it adds to the cases, and what it does not
@@ -23,8 +24,8 @@ Run `python build/measure_skin.py <tan|lim|ong>` and `node tools/test.ts` to rep
 | What | Here | Published | Source |
 |---|---|---|---|
 | Height and weight | 170.0 cm 78.0 kg; 158.0 cm 52.0 kg; 168.0 cm 68.0 kg | the cases' own records | `content/cases` |
-| Cheek colour, L\*a\*b\* | 57.6 11.7 14.3 (Mr Tan) | 58.9 11.4 14.2 | [1] |
-| Forehead | 57.0 11.5 15.3 | 56.4 11.7 16.3 | [1] |
+| Cheek colour, L\*a\*b\* | 58.8 11.5 14.3; 59.2 11.4 14.3; 58.8 11.5 14.4 (Mr Tan, Ms Lim, Mr Ong; set) | 58.9 11.4 14.2 | [1] |
+| Forehead | 59.9 11.7 14.8; 59.0 11.6 14.7; 58.7 11.7 14.2 (from the photographs, 2 to 4 lighter than published) | 56.4 11.7 16.3 | [1] |
 | Back of the hand | 55.5 9.9 17.1 (sun-browned) | 57.9 9.3 16.1 | [1] |
 | Healthy tongue, bare edge | 65.5 22.5 6.1 | 68.0 24.8 5.2 | [2] |
 | Radial artery depth at cun, guan, chi | 3.60, 2.74, 3.36 mm (set) | 3.60, 2.74, 3.36 mm | [3] |
@@ -50,18 +51,15 @@ Blood's absorption is from S. Prahl's tables (omlc.org).
 
 ## Other people's work in it
 
-| What | Licence | Where from |
-|---|---|---|
-| Body mesh, its shape targets and rig weights | CC0 | MakeHuman (makehumancommunity.org), `makehuman/data` |
-| Lumbar spine, pelvis, sacrum, ribs, kidneys | CC BY 4.0 | HuBMAP Human Reference Atlas, 3D Reference Object Library, male; fitted to Mr Tan and simplified |
-
-Everything else (rooms, furniture, clothes, hair, painted skin, tongue, herbs, hands' poses, prints, code) was
-made for this pack.
+[SOURCES.md](SOURCES.md) lists every outside source with its licence and notice: MakeHuman (CC0), the HuBMAP Human
+Reference Atlas (CC BY 4.0), USC's ICT-FaceKit (MIT) and Microsoft's Rocketbox (MIT). Everything else (rooms, furniture,
+clothes, hair, body skin, tongue, herbs, hands' poses, prints, code) was made for this pack.
 
 ## Build
 
 The pictures and models are built, not committed. In Blender's Python (`pip install bpy`, 5.x) with numpy, scipy
-and Pillow, a MakeHuman checkout (`MAKEHUMAN`) and the atlas model (see `build/back.py`):
+and Pillow, a MakeHuman checkout (`MAKEHUMAN`), the atlas model (see `build/back.py`), ICT-FaceKit's light model
+(`FACE_SCAN`) and the Rocketbox heads named in SOURCES.md (`FACE_PHOTO`, see `build/scan.py`):
 
 ```bash
 cd studio/build
@@ -70,6 +68,8 @@ python build_consult.py tan <assets>/consult-tan .8 room     # then lim, ong wit
 python build_treat.py <assets>/treat-tan .8 room && python build_treat.py <assets>/treat-tan .8
 for w in tan lim ong; do python build_face.py $w <assets>/face-$w .8; done
 python build_hands.py <assets>/hands .8 && python build_disp.py <assets>/dispensary .8
+python lobby.py <assets>/lobby .8
+for r in consult dispensary; do python build_back.py $r <assets>/$r-back .8; done        # the wall behind the visitor
 python chart.py <assets>/treat-tan /tmp/prints/points.png
 python publish.py <assets> tiles prints consult-tan:tan_head1600 consult-tan:tan_body1600 ...   # names: each scene.json's `skin`
 ```
@@ -108,7 +108,7 @@ generated from the cases · `page` the standalone page · `host` ClinicalCraft's
 
 - Speed is unmeasured on a real graphics card: checks draw on a software renderer (about 57 draws and 500,000 to 680,000 triangles a frame). The picture lowers its own resolution when frames run late.
 - Not yet opened in a real browser or on a phone; `page.test.ts` simulates the page (jsdom, found through `DOM_FROM`) and draws offscreen.
-- The lobby is not rebuilt, and the needling of the two insomnia cases (face up) has no station.
+- The needling of the two insomnia cases (face up) has no station.
 - Needle depths other than BL23, needle feel and tuina pressure are authored for teaching and unreviewed by a clinician.
 - Shoulder width, seated, is 45.8, 39.4 and 44.8 cm; no published table was checked against it.
 - Cloth does not move with the breath, and hair is still as it was combed.

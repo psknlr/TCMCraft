@@ -1,4 +1,4 @@
-import sys; sys.path[:0]=['/root/w/TCMCraft/studio/build']
+import sys, os; sys.path[:0]=[os.path.dirname(os.path.abspath(__file__))]
 from folk import *
 import paint
 def lab(l):
@@ -15,6 +15,13 @@ for nm in ('head','body'):
 import folk
 for nm in ('head','body'):
     if hasattr(folk,nm): setattr(folk,nm,getattr(paint,nm))
+import photo
+_h=photo.head_skin
+def hs(F,part,*a,**k):
+    r=_h(F,part,*a,**k)
+    if part==0: G['head']=(r[0],r)
+    return r
+photo.head_skin=hs
 p.paint_head(384,'/tmp/sl_'+w+'_h'); p.paint_body(384,'/tmp/sl_'+w+'_b',(1,2,3))
 def rd(f):
     a=np.array(Image.open(f+'_col.png').convert('RGB'))/255; return np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4)

@@ -13,7 +13,7 @@ const INSET = 0.2;
 export class PulseWork extends Work {
   press = 0.35; across = 5; along = 6; beat!: Beat; taps: number[] = []; picked = new Map<string, string>(); private a!: V3; private r!: V3; private g!: V3; private hand!: Prop; private cuff!: Prop; private at0: V3 = [0, 0, 0]; private n0: V3 = [0, 0, 1];
   private readonly trace: number[][] = [[], [], []]; private fig: ReturnType<typeof drawing> | null = null; private said = false; now = 0;
-  names(): string[] { return ["consult", `consult-${this.d.facts.who}`, "hands"]; }
+  names(): string[] { return ["consult", "consult-back", `consult-${this.d.facts.who}`, "hands"]; }
   keep(): string[] { return ["body"]; }
   view(): View { this.where(); return { at: mad(this.g, this.a, 0.01), yaw: 0.95, pitch: 0.78, dist: 0.38, fov: 30, aperture: 0.006, limits: { yaw: [-0.9, 1.7], pitch: [0.3, 1.3], dist: [0.2, 0.8] } }; }
   get exam() { return this.d.review ? this.d.facts.review.pulse : this.d.facts.first.pulse; }

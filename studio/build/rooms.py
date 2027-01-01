@@ -18,7 +18,7 @@ def lamps(panels, w=.6, d=.6, power=46, colour=(1, .955, .89), z=2.7):
     return out
 
 
-def shell(x0, x1, y0, y1, h=2.7, wall="plaster", floor="floor", window=None, dado=1.0, skip=(), dado_mat="walnut", floor_grain=1):
+def shell(x0, x1, y0, y1, h=2.7, wall="plaster", floor="floor", window=None, dado=1.0, skip=(), dado_mat="walnut", floor_grain=1, view=(3.6, 2.7)):
     """Floor, ceiling and walls; a slatted dado as the clinic has; a window in the wall at x0 if asked.
     skip: walls left out where the viewer stands ('n','s','e','w')."""
     cx, cy, w, d = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
@@ -66,7 +66,7 @@ def shell(x0, x1, y0, y1, h=2.7, wall="plaster", floor="floor", window=None, dad
             o.append(box((x0 - .06, yy, cz), (.035, .04, zb - za), fm, .003))
         for zz in (za + .02, zb - .02):
             o.append(box((x0 - .06, cy2, zz), (.035, wb - wa, .04), fm, .003))
-        o.append(sheet((x0 - .9, cy2, cz + .1), 3.6, 2.7, material("print_view", picture=f"{PR}/view.png", emit=None, rough=1), rot=(90, 0, 90), name="view"))
+        o.append(sheet((x0 - .9, cy2, cz + .1), *view, material("print_view", picture=f"{PR}/view.png", emit=None, rough=1), rot=(90, 0, 90), name="view"))
         # venetian blind, half open
         bl = material("slat", col=(.86, .83, .77), rough=.45)
         n = int((zb - za - .08) / .040)
@@ -75,6 +75,59 @@ def shell(x0, x1, y0, y1, h=2.7, wall="plaster", floor="floor", window=None, dad
         o.append(box((x0 - .012, cy2, zb - .022), (.045, wb - wa - .02, .040), bl, .003))
         for yy in (wa + .22, wb - .22):
             o.append(tube([(x0 - .012, yy, za + .03), (x0 - .012, yy, zb - .04)], .0012, bl, 5))
+    return o
+
+
+def slat_door(x, y1, sign_=None):
+    """A sliding door of slatted walnut in an oak frame in a wall that faces -y at y1, its sign above."""
+    w, h, y = .98, 2.12, y1
+    o = [box((x + s * (w / 2 + .035), y - .03, h / 2), (.07, .10, h), "oak", .004, grain=2) for s in (-1, 1)]
+    o.append(box((x, y - .03, h + .035), (w + .14, .10, .07), "oak", .004, grain=0))
+    o.append(box((x, y - .02, h / 2), (w, .03, h), material("doorback", col=(.035, .075, .065), rough=.6), 0))
+    n = 15
+    for i in range(n):
+        o.append(box((x - w / 2 + (i + .5) * w / n, y - .045, h / 2), (.046, .022, h - .03), "walnut", .003, grain=2))
+    for z in (.10, h - .08, 1.02):
+        o.append(box((x, y - .052, z), (w, .024, .10), "walnut", .003, grain=0))
+    o.append(tube([(x + w / 2 - .12, y - .072, .92), (x + w / 2 - .12, y - .100, .94), (x + w / 2 - .12, y - .100, 1.20), (x + w / 2 - .12, y - .072, 1.22)], .008, "brass", 12))
+    if sign_:
+        o += [box((x, y - .020, h + .22), (.82, .018, .190), material("signback", col=(.86, .85, .82), rough=.5), .002), sheet((x, y - .0295, h + .22), .80, .178, pic(sign_, rough=.45), rot=(90, 0, 0))]
+    return o
+
+
+def glass_door(x, y1):
+    """The street entrance: two glazed leaves in oak, the estate beyond out of focus."""
+    o, w, h, y = [], 1.9, 2.25, y1
+    for s in (-1, 1):
+        o.append(box((x + s * (w / 2 + .04), y - .03, h / 2), (.08, .10, h), "oak", .004, grain=2))
+        for a in (.03, .92):
+            o.append(box((x + s * a, y - .035, h / 2), (.055, .045, h), "oak", .004, grain=2))
+        for z in (.08, h - .04):
+            o.append(box((x + s * .475, y - .035, z), (.86, .045, .15 if z < 1 else .08), "oak", .004, grain=0))
+        o.append(tube([(x + s * .075, y - .060, .90), (x + s * .075, y - .100, .90), (x + s * .075, y - .100, 1.35), (x + s * .075, y - .060, 1.35)], .010, "steel", 12))
+    o.append(box((x, y - .03, h + .04), (w + .16, .10, .08), "oak", .004, grain=0))
+    o.append(sheet((x, y - .012, h / 2), w, h, material("print_view_door", picture=f"{PR}/view.png", emit=(.42, .48, .50), rough=.08, coat=1), rot=(90, 0, 0)))
+    return o
+
+
+def behind(x0, x1, y, h, entry, glazed=False, dado=.93):
+    """The wall at the visitor's back (at y, facing +y). It is lit last, by a room that was lit without it, and is drawn
+    only for an eye that stands inside."""
+    b0, b1 = -x1, -x0                                                # drawn as a wall that faces -y, then turned round
+    e, half = -entry, (1.03 if glazed else .56)
+    o = [sheet(((b0 + b1) / 2, 0, h / 2), b1 - b0, h, "plaster", rot=(90, 0, 0)), box(((b0 + b1) / 2, -.0015, dado / 2), (b1 - b0, .003, dado), material("dadoback", col=(.03, .10, .085), rough=.7), 0)]
+    n = int((b1 - b0) / .058)
+    for i in range(n):
+        p = b0 + (i + .5) * (b1 - b0) / n
+        if abs(p - e) > half:
+            o.append(box((p, -.009, dado / 2 + .04), (.044, .018, dado - .08), "walnut", .0025, 1, grain=2))
+    for a, c in ((b0, e - half), (e + half, b1)):
+        o += [box(((a + c) / 2, -.016, dado + .012), (c - a, .032, .03), "walnut", .003), box(((a + c) / 2, -.011, .04), (c - a, .022, .08), "walnut", .003)]
+    o += glass_door(e, 0) if glazed else slat_door(e, 0)
+    M = place((0, y, 0), (0, 0, 180))
+    bpy.context.view_layer.update()
+    for q in o:
+        q.matrix_world = M @ q.matrix_world
     return o
 
 

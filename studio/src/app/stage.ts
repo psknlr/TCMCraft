@@ -54,7 +54,13 @@ export class Stage {
     this.go(view, true); this.station = station;
   }
   go(v: View, cut = false): void { this.view = { ...v, at: [...v.at] }; if (cut || this.still) this.now = { ...this.view, at: [...v.at] }; }
-  cam(v: View): Cam { const c = Math.cos(v.pitch), dir: V3 = [Math.sin(v.yaw) * c, -Math.cos(v.yaw) * c, Math.sin(v.pitch)]; const s = v.sharp, f = s ? v.dist - (s[0] - v.at[0]) * dir[0] - (s[1] - v.at[1]) * dir[1] - (s[2] - v.at[2]) * dir[2] : v.dist; return { eye: mad(v.at, dir, v.dist), at: v.at, fov: ((v.fov ?? 32) * Math.PI) / 180, near: v.near ?? 0.03, far: 14, focus: f, aperture: v.aperture ?? 0 }; }
+  /** The view never backs out through a wall. */
+  private within(at: V3, dir: V3, dist: number): number {
+    const b = this.r.scenes.find((s) => s.env && s.meshes.some((m) => m.kind === "static"))?.env?.box as [V3, V3] | undefined; if (!b) return dist;
+    for (const i of [0, 1]) { const q = at[i] + dir[i] * dist, lo = b[0][i] + 0.12, hi = b[1][i] - 0.12; if (q < lo && dir[i] < 0) dist = Math.max(0.1, (lo - at[i]) / dir[i]); else if (q > hi && dir[i] > 0) dist = Math.max(0.1, (hi - at[i]) / dir[i]); }
+    return dist;
+  }
+  cam(v0: View): Cam { const c = Math.cos(v0.pitch), dir: V3 = [Math.sin(v0.yaw) * c, -Math.cos(v0.yaw) * c, Math.sin(v0.pitch)], v = { ...v0, dist: this.within(v0.at, dir, v0.dist) }; const s = v.sharp, f = s ? v.dist - (s[0] - v.at[0]) * dir[0] - (s[1] - v.at[1]) * dir[1] - (s[2] - v.at[2]) * dir[2] : v.dist; return { eye: mad(v.at, dir, v.dist), at: v.at, fov: ((v.fov ?? 32) * Math.PI) / 180, near: v.near ?? 0.03, far: 14, focus: f, aperture: v.aperture ?? 0 }; }
   geo(s: Shape): Geo { return this.r.geo(s); }
   meshGeo(m: Mesh): Geo { return { vao: m.vao, count: m.count, lo: m.lo, ext: m.ext, type: m.type }; }
   prop(geo: Geo, look: Look, model: M4 = identity(), hidden = false): Prop { const p: Prop = { geo, look, model, hidden }; this.r.props.push(p); return p; }
